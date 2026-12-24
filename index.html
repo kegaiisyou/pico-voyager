@@ -73,13 +73,18 @@
           box-shadow:4px 4px 0 var(--shadow); touch-action:none; }
   #boost.on{ background:var(--glow); transform:translate(2px,2px); box-shadow:2px 2px 0 var(--shadow); }
   #boost small{ display:block; font-size:8px; font-weight:700; opacity:.8; margin-top:2px; }
-  #dock{ position:fixed; z-index:6; right:calc(env(safe-area-inset-right) + 12px);
+  #dock,#returnBtn{ position:fixed; z-index:6; right:calc(env(safe-area-inset-right) + 12px);
          bottom:calc(env(safe-area-inset-bottom) + 162px); width:88px; padding:8px 6px;
          border:3px solid var(--line); background:var(--glow); color:#12142b;
          font:inherit; font-size:11px; font-weight:800; letter-spacing:1px;
          box-shadow:4px 4px 0 var(--shadow); display:none; cursor:pointer; touch-action:none; }
-  #dock.show{ display:block; }
-  #dock small{ display:block; font-size:8px; font-weight:700; opacity:.75; margin-top:2px; }
+  #returnBtn{ background:var(--accent); color:#1a0e08; }
+  #dock.show,#returnBtn.show{ display:block; }
+  #dock small,#returnBtn small{ display:block; font-size:8px; font-weight:700; opacity:.75; margin-top:2px; }
+  #edgeWarn{ position:fixed; z-index:3; inset:0; pointer-events:none; opacity:0;
+             box-shadow:inset 0 0 0 6px var(--glow), inset 0 0 64px rgba(60,230,245,.26);
+             transition:opacity .3s; }
+  #edgeWarn.show{ opacity:1; }
   #toast{ position:fixed; z-index:8; left:50%; top:calc(env(safe-area-inset-top) + 156px);
           transform:translateX(-50%) translateY(-8px); opacity:0; pointer-events:none;
           background:var(--glow); color:#12142b; border:3px solid var(--line);
@@ -174,6 +179,8 @@
 <div id="stick"><div id="knob"></div><div class="lbl">MOVE</div></div>
 <button id="boost">BOOST<small>推进</small></button>
 <button id="dock">停靠<small>补给</small></button>
+<button id="returnBtn">返航<small>星港</small></button>
+<div id="edgeWarn"></div>
 <div id="toast"></div>
 <div id="glLost"><div class="box">
   <b>显卡上下文已中断</b>
@@ -217,7 +224,8 @@
     <p>操作 · 调参</p>
     <ul>
       <li>手机：左下摇杆移动 / BOOST 加速 / 空白拖动转视角；桌面：WASD + Shift + 鼠标拖拽 + 滚轮</li>
-      <li>靠近「灯塔」空间站时右下出现 <code>停靠</code>：自动对接停机坪、补满能量，船员加速挥手迎接</li>
+      <li>靠近「灯塔」空间站时右下出现 <code>停靠</code>：自动对接停机坪、补满能量，船员加速挥手迎接；飞离星港后右下切换为 <code>返航</code>，一键自动导航回港</li>
+      <li>航行区半径 <code>135</code>，覆盖全部天体与战舰；进入 <code>105</code> 外围后星流柔和减速并亮起青色边界提示，推摇杆可随时打断返航</li>
       <li>顶部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格</li>
     </ul>
     <button class="btn close" id="closeBtn">返回航行</button>
@@ -1194,12 +1202,24 @@ function showToast(msg){
   toastEl.textContent=msg; toastEl.classList.add('show');
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2300);
 }
+// === 深空边界与自动返航：覆盖全部地标，软减速替代硬空气墙 ===
+const SOFT_LIMIT=105, HARD_LIMIT=135;
+const RETURN_POS=new THREE.Vector3(2,0,-4);
+const returnBtn=document.getElementById('returnBtn'), edgeWarnEl=document.getElementById('edgeWarn');
+let returnTimer=0, edgeWarned=false;
 dockBtn.addEventListener('pointerdown',e=>{
   e.stopPropagation();
-  dockTimer=1.15; docked=true; dockCelebrate=3.2;
+  dockTimer=1.15; docked=true; dockCelebrate=3.2; returnTimer=0; edgeWarned=false; edgeWarnEl.classList.remove('show');
   input.x=input.y=input.boost=0; knob.style.transform='';
   boostBtn.classList.remove('on');
   showToast('正在对接「灯塔」停机坪…');
+});
+returnBtn.addEventListener('pointerdown',e=>{
+  e.stopPropagation();
+  returnTimer=2.4; dockTimer=0; docked=false; dockCelebrate=0;
+  input.x=input.y=input.boost=0; knob.style.transform='';
+  boostBtn.classList.remove('on');
+  showToast('自动返航 · 返回「灯塔」星港航道');
 });
 let dragId=null,lastX=0,lastY=0;
 renderer.domElement.addEventListener('pointerdown',e=>{ dragId=e.pointerId; lastX=e.clientX; lastY=e.clientY; });
@@ -1238,7 +1258,7 @@ function animate(){
   const mag=Math.min(1,Math.hypot(ix,iy));
   if(mag>.01){ ix/=Math.hypot(ix,iy); iy/=Math.hypot(ix,iy); }
   if(dockCelebrate>0){ dockCelebrate-=dt; if(dockCelebrate<=0) docked=false; }
-  const boosting=(input.boost||keys.ShiftLeft||keys.ShiftRight)&&energy>.04&&dockTimer<=0;
+  const boosting=(input.boost||keys.ShiftLeft||keys.ShiftRight)&&energy>.04&&dockTimer<=0&&returnTimer<=0;
   fwd.set(-Math.sin(camYaw),0,-Math.cos(camYaw));
   right.set(Math.cos(camYaw),0,-Math.sin(camYaw));
   move.set(0,0,0).addScaledVector(fwd,iy*mag).addScaledVector(right,ix*mag);
@@ -1253,9 +1273,28 @@ function animate(){
     if(mag>.01){ dockTimer=0; docked=false; dockCelebrate=0; showToast('已脱离停机坪'); }
     else if(dockTimer<=0){ energy=1; showToast('停靠完成 · 能量补满，船员已迎接'); }
   }
+  if(returnTimer>0){
+    returnTimer-=dt;
+    shipPos.lerp(RETURN_POS,Math.min(1,dt*2.0));
+    tmp.copy(RETURN_POS).sub(shipPos);
+    if(tmp.lengthSq()>.04) shipYaw=angleLerp(shipYaw,Math.atan2(-tmp.x,-tmp.z),Math.min(1,dt*5));
+    speed*=(1-Math.min(1,dt*3));
+    if(mag>.01){ returnTimer=0; showToast('已接管手动航行'); }
+    else if(returnTimer<=0){ showToast('已返回「灯塔」星港航道'); }
+  }
   shipPos.addScaledVector(move,speed*dt);
-  const dh=Math.hypot(shipPos.x,shipPos.z);
-  if(dh>48){ shipPos.x*=48/dh; shipPos.z*=48/dh; }
+  let dh=Math.hypot(shipPos.x,shipPos.z);
+  if(dh>SOFT_LIMIT){
+    const over=(dh-SOFT_LIMIT)/(HARD_LIMIT-SOFT_LIMIT);
+    const pull=(dh-SOFT_LIMIT)*Math.min(1,dt*(.55+Math.min(1,over)*1.9));
+    shipPos.x*=1-pull/dh; shipPos.z*=1-pull/dh;
+    if(!edgeWarned){ edgeWarned=true; edgeWarnEl.classList.add('show'); showToast('进入深空外围 · 星流减速，可点「返航」'); }
+  } else {
+    if(dh<SOFT_LIMIT-8) edgeWarned=false;
+    edgeWarnEl.classList.remove('show');
+  }
+  dh=Math.hypot(shipPos.x,shipPos.z);
+  if(dh>HARD_LIMIT){ shipPos.x*=HARD_LIMIT/dh; shipPos.z*=HARD_LIMIT/dh; }
   tmp.copy(shipPos).sub(PLANET_POS);
   if(tmp.length()<PLANET_R+3.4) shipPos.copy(PLANET_POS).add(tmp.normalize().multiplyScalar(PLANET_R+3.4));
   tmp.copy(shipPos).sub(STATION_POS);
@@ -1325,7 +1364,8 @@ function animate(){
   const stDist=shipPos.distanceTo(STATION_POS);
   document.getElementById('dst').textContent=String(Math.round(stDist)).padStart(2,'0');
   document.getElementById('barfill').style.width=Math.round(energy*100)+'%';
-  dockBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && stDist<12.5);
+  dockBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && returnTimer<=0 && stDist<12.5);
+  returnBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && returnTimer<=0 && stDist>=26);
 }
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
