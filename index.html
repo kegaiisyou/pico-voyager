@@ -238,7 +238,7 @@
       <li>航行区半径 <code>135</code>，覆盖全部天体与战舰；进入 <code>105</code> 外围后星流柔和减速并亮起青色边界提示，推摇杆可随时打断返航</li>
       <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
       <li>顶部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格</li>
-      <li><b>分层巨物感（低成本实现）</b>：<code>视差巨物层</code> 用低面球壳弧面 + 巨构剪影 + 居住环锁定相机并做轻微视差，不写深度缓冲、不放大任何现有资产；<code>近景构件</code> 在屏幕边缘布置两段空间站桁架，靠强迫透视制造压迫感并自适应横竖屏。中心 60% 航行区留空，飞船保持最高饱和；省电档自动隐藏巨物层，顶部「巨物 开/关」可一键对照</li>
+      <li><b>分层巨物感（低成本实现）</b>：<code>视差巨物层</code> 用低面球壳弧面 + 巨构剪影 + 居住环锚定在真实世界坐标（首帧按初始镜头定向一次，之后固定），随飞船移动与转向产生真实视差，不写深度缓冲、不放大任何现有资产；<code>近景构件</code> 是「灯塔」上方真实延伸的两段巨型桁架，靠近时有强迫透视、飞远后自然退出画面。飞船保持最高饱和；省电档自动隐藏巨物层，顶部「巨物 开/关」可一键对照</li>
     </ul>
     <button class="btn close" id="closeBtn">返回航行</button>
   </div>
@@ -491,7 +491,7 @@ document.getElementById('app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(P.bg);
 scene.fog = new THREE.FogExp2(P.fog, .0022);
-const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, .1, 600);
+const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, .1, 1000);
 const hemi = new THREE.HemisphereLight(0xd8e4ff,0x2b2448,.75); scene.add(hemi);
 const keyLight = new THREE.DirectionalLight(0xffffff,1.65); keyLight.position.set(-40,45,-32); scene.add(keyLight);
 const engineLight = new THREE.PointLight(P.glow,2.0,14); scene.add(engineLight);
@@ -1147,7 +1147,7 @@ function updateGuide(t){
 buildPlanet(); buildPlanetEngineering(); buildGasGiant(); buildLavaPlanet();
 buildStation(); buildShip(); buildWarships(); buildDebris();
 
-// === 分层巨物感：视差巨物层 + 近景压迫构件（不放大现有资产，零碰撞影响） ===
+// === 分层巨物感：世界空间远景巨物 + 空间站延伸巨构（不锁相机，真实视差） ===
 function buildMegaBackdrop(){
   megaBackdrop=new THREE.Group(); scene.add(megaBackdrop);
   // 压顶巨行星弧面：低面球壳 + 整体轮廓壳 + 64px 硬边条纹贴图，降明度让飞船保持焦点
@@ -1188,53 +1188,56 @@ function buildMegaBackdrop(){
   megaRing.renderOrder=-9; megaBackdrop.add(megaRing);
 }
 function buildForegroundTruss(){
-  fgGroup=new THREE.Group(); scene.add(fgGroup);
-  const proto=new THREE.Group(), b=new VoxelBuilder();
-  b.add(0,0,0,7.2,.44,.52,0x2b366c);
-  b.add(0,.32,0,7.2,.14,.24,0x4a5a8c,{tier:'detail'});
-  b.add(0,-.32,0,7.2,.10,.26,0x3a4878,{tier:'detail'});
-  for(let i=-3;i<=3;i++){
-    b.add(i*1.05,0,0,.16,.86,.58,0x4a5a8c,{tier:'detail'});
-    if(i%2===0) b.add(i*1.05,.52,0,.42,.14,.30,0x9a6b36,{tier:'detail'});
+  // 作为「灯塔」上方真实延伸的巨型桁架，锚定世界坐标而非屏幕
+  fgGroup=new THREE.Group(); world.add(fgGroup);
+  const b=new VoxelBuilder();
+  b.add(0,0,0,22,.9,1.1,0x2b366c);
+  b.add(0,.68,0,22,.28,.5,0x4a5a8c,{tier:'detail'});
+  b.add(0,-.68,0,22,.20,.55,0x3a4878,{tier:'detail'});
+  for(let i=-5;i<=5;i++){
+    b.add(i*2.04,0,0,.32,1.8,1.2,0x4a5a8c,{tier:'detail'});
+    if(i%2===0) b.add(i*2.04,1.05,0,.85,.28,.62,0x9a6b36,{tier:'detail'});
   }
-  for(const x of [-2.2,0,2.2]) b.add(x,.18,.30,.9,.09,.08,P.glow,{emissive:P.glow,emissiveIntensity:.65,tier:'detail'});
-  b.build(proto);
-  trussA=proto; fgGroup.add(trussA);
-  trussB=proto.clone(); fgGroup.add(trussB);
+  for(const x of [-7,-2.3,2.3,7]) b.add(x,.38,.62,1.7,.18,.14,P.glow,{emissive:P.glow,emissiveIntensity:.65,tier:'detail'});
+  b.build(fgGroup);
+  trussA=fgGroup;
+  trussA.position.copy(STATION_POS).add(new THREE.Vector3(-7,13,6));
+  trussA.rotation.set(0,.28,-.18);
+  trussB=fgGroup.clone(); world.add(trussB);
+  trussB.position.copy(STATION_POS).add(new THREE.Vector3(11,15,-5));
+  trussB.rotation.set(0,-.42,.22);
+  trussB.scale.setScalar(.78);
 }
 function applyMega(){
   if(!megaBackdrop) return;
   megaBackdrop.visible = megaOn && !perfLow;
   fgGroup.visible = megaOn;
+  if(trussB) trussB.visible = megaOn;
+}
+let megaAnchored=false;
+function anchorMegaLayer(){
+  // 只在首帧按初始镜头方向确定一次世界锚点，之后固定，靠飞船移动/转向产生真实视差
+  camera.updateMatrixWorld();
+  const d=340, halfH=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*d, halfW=halfH*camera.aspect;
+  const right=new THREE.Vector3(), up=new THREE.Vector3(), back=new THREE.Vector3();
+  camera.matrixWorld.extractBasis(right,up,back);
+  const dir=back.negate();
+  const anchor=camera.position.clone().addScaledVector(dir,d);
+  megaPlanet.position.copy(anchor).addScaledVector(up,halfH*1.06).addScaledVector(right,-halfW*.48);
+  megaPlanet.scale.setScalar(halfH*.66);
+  megaStruct.position.copy(anchor).addScaledVector(up,halfH*.90).addScaledVector(right,halfW*.72);
+  megaStruct.scale.setScalar(halfH/115*1.15);
+  const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-.24);
+  megaStruct.quaternion.copy(camera.quaternion).multiply(q);
+  megaRing.position.copy(anchor).addScaledVector(up,halfH*.98).addScaledVector(right,halfW*1.05);
+  megaRing.scale.setScalar(halfH*.34);
+  megaRing.quaternion.copy(camera.quaternion);
+  megaAnchored=true;
 }
 function updateMegaLayer(t){
   if(!megaBackdrop) return;
-  const halfH=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*170;
-  const halfW=halfH*camera.aspect;
-  const yawS=Math.sin(camYaw-.28), pitchS=Math.sin(camPitch-.52);
-  const px=yawS*halfW*.10, py=pitchS*halfH*.06;
-  megaBackdrop.position.copy(camera.position);
-  megaBackdrop.quaternion.copy(camera.quaternion);
-  megaPlanet.position.set(-halfW*.48+px*.5, halfH*1.06+py*.5+Math.sin(t*.15)*halfH*.012, -170);
-  megaPlanet.scale.setScalar(halfH*.66);
-  const ss=halfH/115;
-  megaStruct.position.set(halfW*.72+px*1.2, halfH*.90+py*1.1, -162);
-  megaStruct.scale.setScalar(ss*1.15);
-  megaStruct.rotation.z=-.24+Math.sin(t*.08)*.02;
-  megaRing.position.set(halfW*1.05+px*.9, halfH*.98+py*.8, -166);
-  megaRing.scale.setScalar(halfH*.34);
-  megaRing.rotation.z=.3+t*.01;
-  // 近景桁架：锁定相机并按视口宽高自适应，始终只从上沿与右缘切入
-  const d=8.5, fh=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*d, fw=fh*camera.aspect;
-  fgGroup.position.copy(camera.position);
-  fgGroup.quaternion.copy(camera.quaternion);
-  const sway=Math.sin(t*.45)*.12+yawS*.18;
-  trussA.position.set(-fw*.52+sway, fh*1.02, -d);
-  trussA.rotation.set(0,0,-.24);
-  trussA.scale.setScalar(Math.max(.75,Math.min(1.35,fw/2.6)));
-  trussB.position.set(fw*.72-sway*.6, fh*1.00, -d-1);
-  trussB.rotation.set(0,0,.20);
-  trussB.scale.setScalar(Math.max(.55,Math.min(1.1,fw/3.2)));
+  if(!megaAnchored) anchorMegaLayer();
+  megaPlanet.rotation.y=t*.004;
 }
 buildMegaBackdrop(); buildForegroundTruss();
 if(/[?&]mega=0/.test(location.search)) megaOn=false;
