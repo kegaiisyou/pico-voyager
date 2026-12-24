@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>星港 PICO-07 · 赛璐璐风格验证 DEMO</title>
@@ -88,6 +87,14 @@
           font-weight:800; letter-spacing:.5px; white-space:nowrap;
           transition:opacity .2s,transform .2s; }
   #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  #glLost{ position:fixed; z-index:40; inset:0; background:rgba(26,34,86,.96);
+           display:none; align-items:center; justify-content:center; padding:24px;
+           text-align:center; font-size:13px; line-height:1.9; color:var(--ink); }
+  #glLost.show{ display:flex; }
+  #glLost .box{ max-width:320px; border:4px solid var(--line); background:#fff8ec;
+                box-shadow:6px 6px 0 var(--shadow); padding:18px 20px; }
+  #glLost b{ display:block; font-size:15px; margin-bottom:6px; }
+  #glLost .btn{ margin-top:12px; }
   /* BOOST 卡通速度线：硬边白色短斜线，仅推进时显示 */
   #speedlines{ position:fixed; z-index:4; inset:0; pointer-events:none; opacity:0; transition:opacity .15s; }
   #speedlines.on{ opacity:1; }
@@ -139,6 +146,7 @@
     <div class="s">赛璐璐风格 · 美术规格验证 DEMO</div>
   </div>
   <div id="tools">
+    <button class="btn" id="perfBtn">画质 高</button>
     <button class="btn" id="specBtn">规格</button>
   </div>
 </div>
@@ -167,6 +175,12 @@
 <button id="boost">BOOST<small>推进</small></button>
 <button id="dock">停靠<small>补给</small></button>
 <div id="toast"></div>
+<div id="glLost"><div class="box">
+  <b>显卡上下文已中断</b>
+  设备显卡暂时释放了 WebGL 资源，画面已暂停，不会损坏存档。<br>
+  可尝试恢复，或以更低分辨率重新进入。
+  <button class="btn" id="glRetryBtn">省电模式重载</button>
+</div></div>
 <div id="status" class="panel">
   <div class="stat"><i>速度</i><b id="spd">000</b></div>
   <div class="stat"><i>距空间站</i><b id="dst">00</b></div>
@@ -432,7 +446,22 @@ class VoxelBuilder {
 // === 场景 / 相机 / 渲染器 ===
 const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
 renderer.setSize(innerWidth,innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+let perfLow = /[?&]low=1/.test(location.search);
+function applyPerf(low){
+  perfLow=low;
+  renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio,1.5));
+  renderer.setSize(innerWidth,innerHeight);
+  const b=document.getElementById('perfBtn'); if(b) b.textContent = low?'画质 省电':'画质 高';
+}
+applyPerf(perfLow);
+renderer.domElement.addEventListener('webglcontextlost',function(e){
+  e.preventDefault();
+  document.getElementById('glLost').classList.add('show');
+});
+renderer.domElement.addEventListener('webglcontextrestored',function(){
+  document.getElementById('glLost').classList.remove('show');
+  applyPerf(true);
+});
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1189,9 +1218,18 @@ addEventListener('keyup',e=>{ keys[e.code]=false; });
 const clock=new THREE.Clock();
 const fwd=new THREE.Vector3(), right=new THREE.Vector3(), move=new THREE.Vector3(), tmp=new THREE.Vector3();
 function angleLerp(a,b,t){ let d=((b-a+Math.PI*3)%(Math.PI*2))-Math.PI; return a+d*t; }
+let perfFrames=0, perfMs=0;
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
+  if(document.hidden) return;
+  if(!perfLow && perfFrames<150){
+    perfFrames++;
+    if(perfFrames>30) perfMs+=dt*1000;
+    if(perfFrames===150 && perfMs/120>40){
+      applyPerf(true); showToast('检测到帧率偏低，已自动切换省电画质');
+    }
+  }
   let ix=input.x,iy=input.y;
   if(keys.KeyA||keys.ArrowLeft) ix-=1;
   if(keys.KeyD||keys.ArrowRight) ix+=1;
@@ -1292,6 +1330,14 @@ function animate(){
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
+});
+document.getElementById('perfBtn').addEventListener('click',()=>{
+  applyPerf(!perfLow);
+  showToast(perfLow?'省电画质 · 1.0x 分辨率':'高画质 · 最高 1.5x 分辨率');
+});
+document.getElementById('glRetryBtn').addEventListener('click',()=>{
+  const p=new URLSearchParams(location.search); p.set('low','1');
+  location.href=location.pathname+'?'+p.toString();
 });
 const qf=new URLSearchParams(location.search).get('focus');
 setFocus(FOCUS[qf]?qf:'ship');
