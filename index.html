@@ -175,7 +175,7 @@
   <button class="chip" data-f="lava">熔岩星</button>
   <button class="chip" data-f="crew">船员</button>
   <button class="chip fx" id="tuneBtn">描边 粗</button>
-  <button class="chip on" id="megaBtn">巨物 开</button>
+  <button class="chip on" id="scaleBtn">比例 巨物</button>
 </div>
 
 <div id="caption" class="panel">
@@ -238,7 +238,7 @@
       <li>航行区半径 <code>135</code>，覆盖全部天体与战舰；进入 <code>105</code> 外围后星流柔和减速并亮起青色边界提示，推摇杆可随时打断返航</li>
       <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
       <li>顶部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格</li>
-      <li><b>分层巨物感（低成本实现）</b>：<code>视差巨物层</code> 用低面球壳弧面 + 巨构剪影 + 居住环锚定在真实世界坐标（首帧按初始镜头定向一次，之后固定），随飞船移动与转向产生真实视差，不写深度缓冲、不放大任何现有资产；<code>近景构件</code> 是「灯塔」上方真实延伸的两段巨型桁架，靠近时有强迫透视、飞远后自然退出画面。飞船保持最高饱和；省电档自动隐藏巨物层，顶部「巨物 开/关」可一键对照</li>
+      <li><b>比例预设（英雄 / 分层巨物）</b>：只改 Group 缩放与坐标、镜头参数、碰撞半径与描边系数，<b>不重建几何、不增加绘制批次与内存</b>。巨物预设中飞船 1.36×、船员约为飞船 1/6、苍蓝 Ⅳ 放大 2.65× 推远压顶、「灯塔」空间站 2.35× 并配低角度仰视镜头；航行区 145 / 185，省电档自动回退英雄比例，顶部「比例 巨物/英雄」可实时切换</li>
     </ul>
     <button class="btn close" id="closeBtn">返回航行</button>
   </div>
@@ -464,7 +464,7 @@ class VoxelBuilder {
 }
 
 // === 场景 / 相机 / 渲染器 ===
-let megaBackdrop, megaPlanet, megaStruct, megaRing, fgGroup, trussA, trussB, megaOn=true;
+let scaleMode='';
 const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
 renderer.setSize(innerWidth,innerHeight);
 let perfLow = /[?&]low=1/.test(location.search);
@@ -473,7 +473,7 @@ function applyPerf(low){
   renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio,1.5));
   renderer.setSize(innerWidth,innerHeight);
   const b=document.getElementById('perfBtn'); if(b) b.textContent = low?'画质 省电':'画质 高';
-  if(typeof applyMega==='function') applyMega();
+  if(low && scaleMode==='mega') applyScale('hero');
 }
 applyPerf(perfLow);
 renderer.domElement.addEventListener('webglcontextlost',function(e){
@@ -491,7 +491,7 @@ document.getElementById('app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(P.bg);
 scene.fog = new THREE.FogExp2(P.fog, .0022);
-const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, .1, 1000);
+const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, .1, 600);
 const hemi = new THREE.HemisphereLight(0xd8e4ff,0x2b2448,.75); scene.add(hemi);
 const keyLight = new THREE.DirectionalLight(0xffffff,1.65); keyLight.position.set(-40,45,-32); scene.add(keyLight);
 const engineLight = new THREE.PointLight(P.glow,2.0,14); scene.add(engineLight);
@@ -547,7 +547,7 @@ let pulsar;
 buildSky();
 
 // === 赛璐璐体素星球 ===
-const PLANET_POS = new THREE.Vector3(-19,-2,-24), PLANET_R = 6.4;
+const PLANET_POS = new THREE.Vector3(-19,-2,-24); let PLANET_R = 6.4;
 function buildPlanet(){
   planetGroup = new THREE.Group(); planetGroup.position.copy(PLANET_POS); world.add(planetGroup);
   const cells=[];
@@ -836,7 +836,7 @@ function addCrew(builder,x,y,z,suitColor,facing){
 }
 
 // === 「灯塔」空间站 ===
-const STATION_POS = new THREE.Vector3(5,2,-15), STATION_SCALE = 0.68;
+const STATION_POS = new THREE.Vector3(5,2,-15); let STATION_SCALE = 0.68;
 function buildStation(){
   stationGroup=new THREE.Group(); stationGroup.position.copy(STATION_POS);
   stationGroup.scale.setScalar(STATION_SCALE); world.add(stationGroup);
@@ -1147,101 +1147,79 @@ function updateGuide(t){
 buildPlanet(); buildPlanetEngineering(); buildGasGiant(); buildLavaPlanet();
 buildStation(); buildShip(); buildWarships(); buildDebris();
 
-// === 分层巨物感：世界空间远景巨物 + 空间站延伸巨构（不锁相机，真实视差） ===
-function buildMegaBackdrop(){
-  megaBackdrop=new THREE.Group(); scene.add(megaBackdrop);
-  // 压顶巨行星弧面：低面球壳 + 整体轮廓壳 + 64px 硬边条纹贴图，降明度让飞船保持焦点
-  const tex=pixTexture(pixCanvas(64,(g,s)=>{
-    const bands=['#334687','#4158a2','#506bc0','#4158a2','#334687','#4560ad','#5a77cc'];
-    const h=s/bands.length;
-    bands.forEach((c,i)=>{ g.fillStyle=c; g.fillRect(0,Math.floor(i*h),s,Math.ceil(h)+1); });
-    g.fillStyle='#26346e'; for(let i=0;i<s;i+=16) g.fillRect(i,0,3,s);
-  }));
-  const pm=celMaterial(0xffffff,{map:tex,spec:false,rim:false}).clone();
-  pm.depthTest=false; pm.depthWrite=false; pm.fog=false;
-  megaPlanet=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),pm);
-  megaPlanet.renderOrder=-10;
-  const po=new THREE.Mesh(megaPlanet.geometry,new THREE.MeshBasicMaterial({
-    color:P.ink,side:THREE.BackSide,depthTest:false,depthWrite:false,fog:false}));
-  po.scale.setScalar(1.035); po.renderOrder=-11; megaPlanet.add(po);
-  megaBackdrop.add(megaPlanet);
-  // 远景空间站巨构剪影：单批次桁架 + 单批次描边
-  const b=new VoxelBuilder();
-  for(let i=0;i<7;i++){
-    const x=(i-3)*2.1;
-    b.add(x,0,0,2.3,.34,.42,0x2b366c,{tier:'major'});
-    if(i%2===0) b.add(x,.42,0,.28,1.1,.28,0x2b366c,{tier:'detail'});
-    if(i%3===1) b.add(x,-.42,0,.34,.22,.5,0x354782,{tier:'detail'});
+// === 分层巨物感：两套尺度预设（只改变换/镜头/碰撞，不重建几何与批次） ===
+const SCALE_PRESETS = {
+  hero: {
+    ship:.85, crewNet:1.224, planetPos:[-19,-2,-24], planetR:6.4, planetScale:1,
+    stationPos:[5,2,-15], stationScale:.68, giantPos:[-54,20,-80], giantScale:1,
+    lavaPos:[58,-16,-92], lavaScale:1, warshipPos:[34,8,-48], warshipScale:1,
+    softLimit:105, hardLimit:135, radarRange:135, outline:1, fov:68, returnPos:[2,0,-4],
+    focus:{
+      ship:{dist:27,pitch:.52,yaw:.28,title:'PICO-07 轻型探索艇',desc:'粗黑轮廓 / 3 阶硬边明暗 / 硬高光贴片'},
+      station:{dist:25,pitch:.42,yaw:.28,title:'「灯塔」轨道空间站',desc:'分级描边 / 像素太阳能板 / 旋转居住环'},
+      pad:{dist:25,pitch:.72,yaw:.25,title:'「灯塔」停机坪 D-01',desc:'警示框 / H 停机标 / 呼吸引导灯 / 折叠机械臂'},
+      planet:{dist:30,pitch:.36,yaw:.28,title:'体素行星 · 苍蓝 Ⅳ',desc:'色块生物群系 / 硬边云影 / 青色轮廓光'},
+      mega:{dist:42,pitch:.40,yaw:.28,title:'苍蓝轨道工程群',desc:'戴森聚能环 / 轨道电梯 / 防御炮台 / 环带采矿台'},
+      warship:{dist:36,pitch:.40,yaw:2.28,title:'「堡垒级」战列巡洋舰 · 阿卡迪亚',desc:'双联主炮 / 舰桥 / 引擎阵列 / 护航机编队'},
+      giant:{dist:56,pitch:.32,yaw:.28,title:'气态巨行星 · 赫利俄斯',desc:'硬边条纹带 / 风暴眼 / 双层行星环 / 双卫星'},
+      lava:{dist:32,pitch:.36,yaw:-.20,title:'熔岩行星 · 赤炉',desc:'暗岩壳 / 发光熔岩裂隙 / 破碎岩环'},
+      crew:{dist:19,pitch:.22,yaw:.12,title:'船员设定 · 3 头身 Q 版',desc:'舰长橙 / 工程师青 / 科考员白 · 大面罩反光'}
+    }
+  },
+  mega: {
+    ship:1.36, crewNet:.65, planetPos:[-34,-12,-50], planetR:17, planetScale:2.65,
+    stationPos:[14,9,-40], stationScale:2.35, giantPos:[-88,34,-124], giantScale:2.0,
+    lavaPos:[92,-24,-128], lavaScale:1.8, warshipPos:[56,12,-78], warshipScale:1.8,
+    softLimit:145, hardLimit:185, radarRange:185, outline:.68, fov:70, returnPos:[14,9,-24],
+    focus:{
+      ship:{dist:24,pitch:.34,yaw:-.18,title:'PICO-07 · 巨物尺度同框',desc:'飞船 1.6× · 行星弧面与空间站分居两侧压入画面'},
+      station:{dist:52,pitch:.08,yaw:.38,title:'「灯塔」轨道空间站 · 仰视',desc:'主体放大 3.5× · 低角度仰视桁架与居住环'},
+      pad:{dist:38,pitch:.26,yaw:.35,title:'停机坪 D-01 · 巨物环绕',desc:'停机坪宽 20 单位 · 与飞船、巨型桁架同框'},
+      planet:{dist:54,pitch:-.12,yaw:.28,title:'苍蓝 Ⅳ · 弧面压顶',desc:'半径 17 · 云层与大气轮廓横贯半屏'},
+      mega:{dist:86,pitch:-.06,yaw:.28,title:'苍蓝轨道工程群 · 巨构',desc:'戴森环直径 65 · 轨道电梯直插星海'},
+      warship:{dist:62,pitch:.10,yaw:2.28,title:'「阿卡迪亚」· 巨舰编队',desc:'舰体放大 1.8× · 护航机相对更小'},
+      giant:{dist:84,pitch:-.08,yaw:.28,title:'赫利俄斯 · 气态巨行星',desc:'半径 25 · 双环与卫星拉开层次'},
+      lava:{dist:48,pitch:.04,yaw:-.20,title:'赤炉 · 熔岩行星',desc:'半径 13 · 破碎岩环随尺度扩张'},
+      crew:{dist:5.5,pitch:.32,yaw:-.35,title:'船员 · 渺小但可特写',desc:'约为飞船长度 1/6 · 贴近特写仍可辨认大面罩'}
+    }
   }
-  b.add(0,.92,0,13.6,.16,.24,0x26325f,{tier:'detail'});
-  megaStruct=new THREE.Group(); b.build(megaStruct);
-  megaStruct.children.forEach(c=>{
-    c.material=c.material.clone();
-    c.material.depthTest=false; c.material.depthWrite=false; c.material.fog=false;
-    c.renderOrder=-9;
-  });
-  megaBackdrop.add(megaStruct);
-  // 远景居住环剪影
-  megaRing=new THREE.Mesh(new THREE.RingGeometry(1,1.11,28),
-    new THREE.MeshBasicMaterial({color:0x2d3a74,side:THREE.DoubleSide,
-      depthTest:false,depthWrite:false,fog:false}));
-  megaRing.renderOrder=-9; megaBackdrop.add(megaRing);
+};
+let S=SCALE_PRESETS.hero;
+const scaleBtn=document.getElementById('scaleBtn');
+function applyScale(mode, silent=false){
+  if(scaleMode===mode) return;
+  const old=S, prevStation=STATION_POS.clone();
+  scaleMode=mode; S=SCALE_PRESETS[mode];
+  PLANET_POS.set(...S.planetPos); PLANET_R=S.planetR;
+  STATION_POS.set(...S.stationPos); STATION_SCALE=S.stationScale;
+  GIANT_POS.set(...S.giantPos); LAVA_POS.set(...S.lavaPos); WARSHIP_POS.set(...S.warshipPos);
+  SOFT_LIMIT=S.softLimit; HARD_LIMIT=S.hardLimit; RADAR_RANGE=S.radarRange;
+  RETURN_POS.set(...S.returnPos);
+  FOCUS=S.focus;
+  planetGroup.position.copy(PLANET_POS); planetGroup.scale.setScalar(S.planetScale);
+  megaGroup.position.copy(PLANET_POS); megaGroup.scale.setScalar(S.planetScale);
+  stationGroup.position.copy(STATION_POS); stationGroup.scale.setScalar(STATION_SCALE);
+  shipGroup.scale.setScalar(S.ship);
+  giantGroup.position.copy(GIANT_POS); giantGroup.scale.setScalar(S.giantScale);
+  lavaGroup.position.copy(LAVA_POS); lavaGroup.scale.setScalar(S.lavaScale);
+  warshipGroup.position.copy(WARSHIP_POS); warshipGroup.scale.setScalar(S.warshipScale);
+  freighterGroup.position.x=WARSHIP_POS.x-13*S.warshipScale;
+  freighterGroup.position.z=WARSHIP_POS.z+11*S.warshipScale;
+  freighterGroup.scale.setScalar(S.warshipScale);
+  crewMembers.forEach(m=>m.scale.setScalar(S.crewNet/STATION_SCALE));
+  PAD_POS.copy(STATION_POS).add(new THREE.Vector3(-3.4,-.9,8.0).multiplyScalar(STATION_SCALE));
+  DOCK_POS.copy(STATION_POS).add(new THREE.Vector3(-3.4,.1,8.0).multiplyScalar(STATION_SCALE));
+  focusPoints.crew=()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-6.6,-.72,9.6).multiplyScalar(STATION_SCALE));
+  const rel=shipPos.clone().sub(prevStation);
+  shipPos.copy(STATION_POS).add(rel.multiplyScalar(STATION_SCALE/old.stationScale));
+  navActive=false; navTarget=null; dockTimer=0; returnTimer=0; docked=false;
+  boldOutline=true; outlineScale=S.outline; setOutlineScale(S.outline);
+  camera.fov=S.fov; camera.updateProjectionMatrix();
+  scaleBtn.textContent=mode==='mega'?'比例 巨物':'比例 英雄';
+  scaleBtn.classList.toggle('on',mode==='mega');
+  setFocus(focus);
+  if(!silent) showToast(mode==='hero'?'已切回英雄比例 · 角色与飞船清晰可读':'已切到分层巨物 · 行星与空间站压顶');
 }
-function buildForegroundTruss(){
-  // 作为「灯塔」上方真实延伸的巨型桁架，锚定世界坐标而非屏幕
-  fgGroup=new THREE.Group(); world.add(fgGroup);
-  const b=new VoxelBuilder();
-  b.add(0,0,0,22,.9,1.1,0x2b366c);
-  b.add(0,.68,0,22,.28,.5,0x4a5a8c,{tier:'detail'});
-  b.add(0,-.68,0,22,.20,.55,0x3a4878,{tier:'detail'});
-  for(let i=-5;i<=5;i++){
-    b.add(i*2.04,0,0,.32,1.8,1.2,0x4a5a8c,{tier:'detail'});
-    if(i%2===0) b.add(i*2.04,1.05,0,.85,.28,.62,0x9a6b36,{tier:'detail'});
-  }
-  for(const x of [-7,-2.3,2.3,7]) b.add(x,.38,.62,1.7,.18,.14,P.glow,{emissive:P.glow,emissiveIntensity:.65,tier:'detail'});
-  b.build(fgGroup);
-  trussA=fgGroup;
-  trussA.position.copy(STATION_POS).add(new THREE.Vector3(-7,13,6));
-  trussA.rotation.set(0,.28,-.18);
-  trussB=fgGroup.clone(); world.add(trussB);
-  trussB.position.copy(STATION_POS).add(new THREE.Vector3(11,15,-5));
-  trussB.rotation.set(0,-.42,.22);
-  trussB.scale.setScalar(.78);
-}
-function applyMega(){
-  if(!megaBackdrop) return;
-  megaBackdrop.visible = megaOn && !perfLow;
-  fgGroup.visible = megaOn;
-  if(trussB) trussB.visible = megaOn;
-}
-let megaAnchored=false;
-function anchorMegaLayer(){
-  // 只在首帧按初始镜头方向确定一次世界锚点，之后固定，靠飞船移动/转向产生真实视差
-  camera.updateMatrixWorld();
-  const d=340, halfH=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*d, halfW=halfH*camera.aspect;
-  const right=new THREE.Vector3(), up=new THREE.Vector3(), back=new THREE.Vector3();
-  camera.matrixWorld.extractBasis(right,up,back);
-  const dir=back.negate();
-  const anchor=camera.position.clone().addScaledVector(dir,d);
-  megaPlanet.position.copy(anchor).addScaledVector(up,halfH*1.06).addScaledVector(right,-halfW*.48);
-  megaPlanet.scale.setScalar(halfH*.66);
-  megaStruct.position.copy(anchor).addScaledVector(up,halfH*.90).addScaledVector(right,halfW*.72);
-  megaStruct.scale.setScalar(halfH/115*1.15);
-  const q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),-.24);
-  megaStruct.quaternion.copy(camera.quaternion).multiply(q);
-  megaRing.position.copy(anchor).addScaledVector(up,halfH*.98).addScaledVector(right,halfW*1.05);
-  megaRing.scale.setScalar(halfH*.34);
-  megaRing.quaternion.copy(camera.quaternion);
-  megaAnchored=true;
-}
-function updateMegaLayer(t){
-  if(!megaBackdrop) return;
-  if(!megaAnchored) anchorMegaLayer();
-  megaPlanet.rotation.y=t*.004;
-}
-buildMegaBackdrop(); buildForegroundTruss();
-if(/[?&]mega=0/.test(location.search)) megaOn=false;
-applyMega();
 
 // === 输入 / 镜头 / 聚焦 ===
 const keys={}, input={x:0,y:0,boost:false};
@@ -1249,7 +1227,7 @@ let camYaw=.28, camPitch=.52, camDist=27, focus='ship';
 const shipPos=new THREE.Vector3(0,0,4);
 let shipYaw=0, shipRoll=0, shipPitch=0, speed=0, energy=1;
 const camTarget=new THREE.Vector3().copy(shipPos), camGoal=new THREE.Vector3();
-const FOCUS={
+let FOCUS={
   ship:{dist:27,pitch:.52,yaw:.28,title:'PICO-07 轻型探索艇',desc:'粗黑轮廓 / 3 阶硬边明暗 / 硬高光贴片'},
   station:{dist:25,pitch:.42,yaw:.28,title:'「灯塔」轨道空间站',desc:'分级描边 / 像素太阳能板 / 旋转居住环'},
   pad:{dist:25,pitch:.72,yaw:.25,title:'「灯塔」停机坪 D-01',desc:'警示框 / H 停机标 / 呼吸引导灯 / 折叠机械臂'},
@@ -1282,14 +1260,8 @@ tuneBtn.addEventListener('click',()=>{
   boldOutline=!boldOutline; setOutlineScale(boldOutline?1:.55);
   tuneBtn.textContent=boldOutline?'描边 粗':'描边 细';
 });
-const megaBtn=document.getElementById('megaBtn');
-megaBtn.textContent=megaOn?'巨物 开':'巨物 关';
-megaBtn.classList.toggle('on',megaOn);
-megaBtn.addEventListener('click',()=>{
-  audioInit(); sfx.click(); megaOn=!megaOn; applyMega();
-  megaBtn.textContent=megaOn?'巨物 开':'巨物 关';
-  megaBtn.classList.toggle('on',megaOn);
-  showToast(megaOn?'视差巨物层 + 近景构件 已开启':'已关闭巨物层，保留原有航行画面');
+scaleBtn.addEventListener('click',()=>{
+  audioInit(); sfx.click(); applyScale(scaleMode==='mega'?'hero':'mega');
 });
 const sheet=document.getElementById('sheet');
 document.getElementById('specBtn').addEventListener('click',()=>sheet.classList.add('show'));
@@ -1375,7 +1347,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden) audioCtx.suspend(); else if(soundOn) audioCtx.resume();
 });
 // === 深空边界与自动返航：覆盖全部地标，软减速替代硬空气墙 ===
-const SOFT_LIMIT=105, HARD_LIMIT=135;
+let SOFT_LIMIT=105, HARD_LIMIT=135;
 const RETURN_POS=new THREE.Vector3(2,0,-4);
 const returnBtn=document.getElementById('returnBtn'), edgeWarnEl=document.getElementById('edgeWarn');
 let returnTimer=0, edgeWarned=false, navTarget=null, navActive=false;
@@ -1397,7 +1369,7 @@ returnBtn.addEventListener('pointerdown',e=>{
 // === 星图雷达：2D Canvas 按相机朝向投影地标，点击标记自动导航 ===
 const radarBtn=document.getElementById('radar'), radarCv=document.getElementById('radarCv');
 const rctx=radarCv.getContext('2d');
-const RADAR_R=46, RADAR_RANGE=135;
+const RADAR_R=46; let RADAR_RANGE=135;
 const LANDMARKS=[
   {n:'灯塔星港',s:'S',p:STATION_POS,c:'#3CE6F5'},
   {n:'苍蓝Ⅳ',s:'P',p:PLANET_POS,c:'#6FD3FF'},
@@ -1597,7 +1569,6 @@ function animate(){
   camera.lookAt(camTarget);
   camera.fov+=((boosting?74:68)-camera.fov)*Math.min(1,dt*4);
   camera.updateProjectionMatrix();
-  updateMegaLayer(t);
   updateTrail(dt,boosting);
   document.getElementById('speedlines').classList.toggle('on',boosting);
   renderer.render(scene,camera);
@@ -1617,12 +1588,13 @@ addEventListener('resize',()=>{
 });
 document.getElementById('perfBtn').addEventListener('click',()=>{
   audioInit(); sfx.click(); applyPerf(!perfLow);
-  showToast(perfLow?'省电画质 · 1.0x 分辨率':'高画质 · 最高 1.5x 分辨率');
+  showToast(perfLow?'省电画质 · 自动切回英雄比例':'高画质 · 最高 1.5x 分辨率');
 });
 document.getElementById('glRetryBtn').addEventListener('click',()=>{
   const p=new URLSearchParams(location.search); p.set('low','1');
   location.href=location.pathname+'?'+p.toString();
 });
+applyScale(/[?&]scale=hero/.test(location.search)?'hero':'mega', true);
 const qf=new URLSearchParams(location.search).get('focus');
 setFocus(FOCUS[qf]?qf:'ship');
 animate();
