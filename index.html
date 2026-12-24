@@ -175,6 +175,7 @@
   <button class="chip" data-f="lava">熔岩星</button>
   <button class="chip" data-f="crew">船员</button>
   <button class="chip fx" id="tuneBtn">描边 粗</button>
+  <button class="chip on" id="megaBtn">巨物 开</button>
 </div>
 
 <div id="caption" class="panel">
@@ -237,6 +238,7 @@
       <li>航行区半径 <code>135</code>，覆盖全部天体与战舰；进入 <code>105</code> 外围后星流柔和减速并亮起青色边界提示，推摇杆可随时打断返航</li>
       <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
       <li>顶部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格</li>
+      <li><b>分层巨物感（低成本实现）</b>：<code>视差巨物层</code> 用低面球壳弧面 + 巨构剪影 + 居住环锁定相机并做轻微视差，不写深度缓冲、不放大任何现有资产；<code>近景构件</code> 在屏幕边缘布置两段空间站桁架，靠强迫透视制造压迫感并自适应横竖屏。中心 60% 航行区留空，飞船保持最高饱和；省电档自动隐藏巨物层，顶部「巨物 开/关」可一键对照</li>
     </ul>
     <button class="btn close" id="closeBtn">返回航行</button>
   </div>
@@ -462,6 +464,7 @@ class VoxelBuilder {
 }
 
 // === 场景 / 相机 / 渲染器 ===
+let megaBackdrop, megaPlanet, megaStruct, megaRing, fgGroup, trussA, trussB, megaOn=true;
 const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
 renderer.setSize(innerWidth,innerHeight);
 let perfLow = /[?&]low=1/.test(location.search);
@@ -470,6 +473,7 @@ function applyPerf(low){
   renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio,1.5));
   renderer.setSize(innerWidth,innerHeight);
   const b=document.getElementById('perfBtn'); if(b) b.textContent = low?'画质 省电':'画质 高';
+  if(typeof applyMega==='function') applyMega();
 }
 applyPerf(perfLow);
 renderer.domElement.addEventListener('webglcontextlost',function(e){
@@ -1143,6 +1147,99 @@ function updateGuide(t){
 buildPlanet(); buildPlanetEngineering(); buildGasGiant(); buildLavaPlanet();
 buildStation(); buildShip(); buildWarships(); buildDebris();
 
+// === 分层巨物感：视差巨物层 + 近景压迫构件（不放大现有资产，零碰撞影响） ===
+function buildMegaBackdrop(){
+  megaBackdrop=new THREE.Group(); scene.add(megaBackdrop);
+  // 压顶巨行星弧面：低面球壳 + 整体轮廓壳 + 64px 硬边条纹贴图，降明度让飞船保持焦点
+  const tex=pixTexture(pixCanvas(64,(g,s)=>{
+    const bands=['#334687','#4158a2','#506bc0','#4158a2','#334687','#4560ad','#5a77cc'];
+    const h=s/bands.length;
+    bands.forEach((c,i)=>{ g.fillStyle=c; g.fillRect(0,Math.floor(i*h),s,Math.ceil(h)+1); });
+    g.fillStyle='#26346e'; for(let i=0;i<s;i+=16) g.fillRect(i,0,3,s);
+  }));
+  const pm=celMaterial(0xffffff,{map:tex,spec:false,rim:false}).clone();
+  pm.depthTest=false; pm.depthWrite=false; pm.fog=false;
+  megaPlanet=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),pm);
+  megaPlanet.renderOrder=-10;
+  const po=new THREE.Mesh(megaPlanet.geometry,new THREE.MeshBasicMaterial({
+    color:P.ink,side:THREE.BackSide,depthTest:false,depthWrite:false,fog:false}));
+  po.scale.setScalar(1.035); po.renderOrder=-11; megaPlanet.add(po);
+  megaBackdrop.add(megaPlanet);
+  // 远景空间站巨构剪影：单批次桁架 + 单批次描边
+  const b=new VoxelBuilder();
+  for(let i=0;i<7;i++){
+    const x=(i-3)*2.1;
+    b.add(x,0,0,2.3,.34,.42,0x2b366c,{tier:'major'});
+    if(i%2===0) b.add(x,.42,0,.28,1.1,.28,0x2b366c,{tier:'detail'});
+    if(i%3===1) b.add(x,-.42,0,.34,.22,.5,0x354782,{tier:'detail'});
+  }
+  b.add(0,.92,0,13.6,.16,.24,0x26325f,{tier:'detail'});
+  megaStruct=new THREE.Group(); b.build(megaStruct);
+  megaStruct.children.forEach(c=>{
+    c.material=c.material.clone();
+    c.material.depthTest=false; c.material.depthWrite=false; c.material.fog=false;
+    c.renderOrder=-9;
+  });
+  megaBackdrop.add(megaStruct);
+  // 远景居住环剪影
+  megaRing=new THREE.Mesh(new THREE.RingGeometry(1,1.11,28),
+    new THREE.MeshBasicMaterial({color:0x2d3a74,side:THREE.DoubleSide,
+      depthTest:false,depthWrite:false,fog:false}));
+  megaRing.renderOrder=-9; megaBackdrop.add(megaRing);
+}
+function buildForegroundTruss(){
+  fgGroup=new THREE.Group(); scene.add(fgGroup);
+  const proto=new THREE.Group(), b=new VoxelBuilder();
+  b.add(0,0,0,7.2,.44,.52,0x2b366c);
+  b.add(0,.32,0,7.2,.14,.24,0x4a5a8c,{tier:'detail'});
+  b.add(0,-.32,0,7.2,.10,.26,0x3a4878,{tier:'detail'});
+  for(let i=-3;i<=3;i++){
+    b.add(i*1.05,0,0,.16,.86,.58,0x4a5a8c,{tier:'detail'});
+    if(i%2===0) b.add(i*1.05,.52,0,.42,.14,.30,0x9a6b36,{tier:'detail'});
+  }
+  for(const x of [-2.2,0,2.2]) b.add(x,.18,.30,.9,.09,.08,P.glow,{emissive:P.glow,emissiveIntensity:.65,tier:'detail'});
+  b.build(proto);
+  trussA=proto; fgGroup.add(trussA);
+  trussB=proto.clone(); fgGroup.add(trussB);
+}
+function applyMega(){
+  if(!megaBackdrop) return;
+  megaBackdrop.visible = megaOn && !perfLow;
+  fgGroup.visible = megaOn;
+}
+function updateMegaLayer(t){
+  if(!megaBackdrop) return;
+  const halfH=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*170;
+  const halfW=halfH*camera.aspect;
+  const yawS=Math.sin(camYaw-.28), pitchS=Math.sin(camPitch-.52);
+  const px=yawS*halfW*.10, py=pitchS*halfH*.06;
+  megaBackdrop.position.copy(camera.position);
+  megaBackdrop.quaternion.copy(camera.quaternion);
+  megaPlanet.position.set(-halfW*.48+px*.5, halfH*1.06+py*.5+Math.sin(t*.15)*halfH*.012, -170);
+  megaPlanet.scale.setScalar(halfH*.66);
+  const ss=halfH/115;
+  megaStruct.position.set(halfW*.72+px*1.2, halfH*.90+py*1.1, -162);
+  megaStruct.scale.setScalar(ss*1.15);
+  megaStruct.rotation.z=-.24+Math.sin(t*.08)*.02;
+  megaRing.position.set(halfW*1.05+px*.9, halfH*.98+py*.8, -166);
+  megaRing.scale.setScalar(halfH*.34);
+  megaRing.rotation.z=.3+t*.01;
+  // 近景桁架：锁定相机并按视口宽高自适应，始终只从上沿与右缘切入
+  const d=8.5, fh=Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*d, fw=fh*camera.aspect;
+  fgGroup.position.copy(camera.position);
+  fgGroup.quaternion.copy(camera.quaternion);
+  const sway=Math.sin(t*.45)*.12+yawS*.18;
+  trussA.position.set(-fw*.52+sway, fh*1.02, -d);
+  trussA.rotation.set(0,0,-.24);
+  trussA.scale.setScalar(Math.max(.75,Math.min(1.35,fw/2.6)));
+  trussB.position.set(fw*.72-sway*.6, fh*1.00, -d-1);
+  trussB.rotation.set(0,0,.20);
+  trussB.scale.setScalar(Math.max(.55,Math.min(1.1,fw/3.2)));
+}
+buildMegaBackdrop(); buildForegroundTruss();
+if(/[?&]mega=0/.test(location.search)) megaOn=false;
+applyMega();
+
 // === 输入 / 镜头 / 聚焦 ===
 const keys={}, input={x:0,y:0,boost:false};
 let camYaw=.28, camPitch=.52, camDist=27, focus='ship';
@@ -1181,6 +1278,15 @@ let boldOutline=true;
 tuneBtn.addEventListener('click',()=>{
   boldOutline=!boldOutline; setOutlineScale(boldOutline?1:.55);
   tuneBtn.textContent=boldOutline?'描边 粗':'描边 细';
+});
+const megaBtn=document.getElementById('megaBtn');
+megaBtn.textContent=megaOn?'巨物 开':'巨物 关';
+megaBtn.classList.toggle('on',megaOn);
+megaBtn.addEventListener('click',()=>{
+  audioInit(); sfx.click(); megaOn=!megaOn; applyMega();
+  megaBtn.textContent=megaOn?'巨物 开':'巨物 关';
+  megaBtn.classList.toggle('on',megaOn);
+  showToast(megaOn?'视差巨物层 + 近景构件 已开启':'已关闭巨物层，保留原有航行画面');
 });
 const sheet=document.getElementById('sheet');
 document.getElementById('specBtn').addEventListener('click',()=>sheet.classList.add('show'));
@@ -1488,6 +1594,7 @@ function animate(){
   camera.lookAt(camTarget);
   camera.fov+=((boosting?74:68)-camera.fov)*Math.min(1,dt*4);
   camera.updateProjectionMatrix();
+  updateMegaLayer(t);
   updateTrail(dt,boosting);
   document.getElementById('speedlines').classList.toggle('on',boosting);
   renderer.render(scene,camera);
