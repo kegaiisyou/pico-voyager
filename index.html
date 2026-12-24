@@ -39,8 +39,11 @@
   #tools{ display:flex; gap:6px; pointer-events:auto; flex-shrink:0; }
 
   #focus{ position:fixed; z-index:6; top:calc(env(safe-area-inset-top) + 64px); left:10px;
-          display:flex; gap:5px; flex-wrap:wrap; max-width:calc(100% - 20px); }
-  #caption{ position:fixed; z-index:5; left:10px; top:calc(env(safe-area-inset-top) + 104px);
+          display:flex; gap:5px; flex-wrap:nowrap; overflow-x:auto; max-width:calc(100% - 20px);
+          padding-bottom:5px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  #focus::-webkit-scrollbar{ display:none; }
+  #focus .chip{ flex:0 0 auto; }
+  #caption{ position:fixed; z-index:5; left:10px; top:calc(env(safe-area-inset-top) + 106px);
             padding:8px 10px; max-width:228px; font-size:10px; line-height:1.6; color:var(--muted); }
   #caption b{ display:block; color:var(--ink); font-size:11px; letter-spacing:.6px; margin-bottom:2px; }
   #caption span{ color:var(--glow); }
@@ -143,7 +146,12 @@
 <div id="focus">
   <button class="chip on" data-f="ship">飞船</button>
   <button class="chip" data-f="station">空间站</button>
+  <button class="chip" data-f="pad">停机坪</button>
   <button class="chip" data-f="planet">星球</button>
+  <button class="chip" data-f="mega">行星工程</button>
+  <button class="chip" data-f="warship">战舰</button>
+  <button class="chip" data-f="giant">巨行星</button>
+  <button class="chip" data-f="lava">熔岩星</button>
   <button class="chip" data-f="crew">船员</button>
   <button class="chip fx" id="tuneBtn">描边 粗</button>
 </div>
@@ -184,6 +192,13 @@
       <li>背景深靛蓝 <code>#1A2256</code> + 大色块卡通星云；主体奶白 <code>#FFF6E8</code></li>
       <li>同屏高饱和色锁定三色：<code>活力橙 #FF7B3D</code> + <code>能源青 #3CE6F5</code> + <code>暖白</code></li>
       <li>船员 3 头身 Q 版、大面罩高光；飞船约 3 个角色高；HUD 同步粗黑边 + 硬投影</li>
+    </ul>
+    <p>资产清单 · 场景规模</p>
+    <ul>
+      <li><b>飞船</b>：PICO-07 探索艇、「堡垒级」战列巡洋舰「阿卡迪亚」（双联主炮 × 4 / 引擎阵列）、3 架护航拦截机、工业运输舰「驮兽」</li>
+      <li><b>天体</b>：苍蓝 Ⅳ（生物群系 / 云层 / 环）、气态巨行星「赫利俄斯」（条纹带 / 风暴眼 / 双层环 / 双卫星）、熔岩行星「赤炉」（发光裂隙 / 破碎岩环）、恒星 + 脉冲星</li>
+      <li><b>行星工程</b>：戴森聚能环、轨道电梯与升降舱、轨道防御炮台 × 3、环带采矿平台 × 2</li>
+      <li><b>空间站与停机坪</b>：「灯塔」旋转居住环、像素太阳能板、D-01 停机坪（警示框 / H 标 / 四角呼吸引导灯 / 折叠机械臂 / 补给光柱）</li>
     </ul>
     <p>操作 · 调参</p>
     <ul>
@@ -236,7 +251,8 @@ const P = {
   bg:0x1a2256, fog:0x222c6b, accent:0xff7b3d, glow:0x3ce6f5,
   hull:0xfff6e8, metal:0x8293b8, dark:0x303a60, sea:0x2c88c9, land:0x55b36d,
   mountain:0xb6966a, ice:0xf2fbff, sun:0xfff0b8, fill:0x9ec4ff, neb:0x6b6ce0,
-  ink:0x0b0c1c
+  ink:0x0b0c1c, warn:0xffc83d, lava:0xff522e, ember:0xffa24a,
+  bandA:0xe7a76d, bandB:0xc77a54, bandC:0xf7dcb0, storm:0xff6b4a
 };
 
 const UNIT = new THREE.BoxGeometry(1,1,1);
@@ -303,8 +319,12 @@ const celUniformsShared = {
   uRimColor:{ value:new THREE.Color(P.glow) },
   uBands:{ value:3 }, uSpec:{ value:1 }, uRim:{ value:1 }, uTone:{ value:1 }
 };
+const _celCache=new Map();
 function celMaterial(color, opt={}){
-  return new THREE.ShaderMaterial({
+  const key=[color,opt.emissive||0,opt.emissiveIntensity??1,opt.map?opt.map.uuid:'',
+    opt.spec===false?0:1,opt.rim===false?0:1,!!opt.vertexColors].join('|');
+  if(_celCache.has(key)) return _celCache.get(key);
+  const m=new THREE.ShaderMaterial({
     uniforms:Object.assign({}, celUniformsShared, {
       uBase:{ value:new THREE.Color(color) },
       uEmissive:{ value:new THREE.Color(opt.emissive||0x000000) },
@@ -316,6 +336,7 @@ function celMaterial(color, opt={}){
     vertexShader:CEL_VERT, fragmentShader:CEL_FRAG,
     vertexColors:!!opt.vertexColors
   });
+  _celCache.set(key,m); return m;
 }
 // 像素贴图（仅用于太阳能板等需要纹理的部件）
 function pixCanvas(size, fn){
@@ -363,8 +384,9 @@ function setOutlineScale(v){
   outlineMats.major.uniforms.uWidth.value = .080*v;
   outlineMats.detail.uniforms.uWidth.value = .040*v;
 }
+const outlineMeshMat = new THREE.MeshBasicMaterial({ color:P.ink, side:THREE.BackSide, fog:false });
 function addMeshOutline(parent, mesh, scale=1.16){
-  const om = new THREE.Mesh(mesh.geometry, new THREE.MeshBasicMaterial({ color:P.ink, side:THREE.BackSide, fog:false }));
+  const om = new THREE.Mesh(mesh.geometry, outlineMeshMat);
   om.position.copy(mesh.position); om.rotation.copy(mesh.rotation);
   om.scale.copy(mesh.scale).multiplyScalar(scale); parent.add(om); return om;
 }
@@ -381,6 +403,7 @@ class VoxelBuilder {
     this.buckets.get(key).list.push([x,y,z,sx,sy,sz]);
   }
   build(parent){
+    const outlines={ major:[], detail:[] };
     for(const b of this.buckets.values()){
       const im = new THREE.InstancedMesh(UNIT, celMaterial(b.color,{
         emissive:b.emissive, emissiveIntensity:b.emissiveIntensity, map:b.map,
@@ -389,12 +412,19 @@ class VoxelBuilder {
         _m4.compose(_v.set(p[0],p[1],p[2]), _q.identity(), _s.set(p[3],p[4],p[5]));
         im.setMatrixAt(i,_m4);
       });
-      im.instanceMatrix.needsUpdate = true; parent.add(im);
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); parent.add(im);
       // 自发光件（舷窗、引擎、高光贴片）不描边，避免黑边糊成一团
-      if(!b.emissive){
-        const om = new THREE.InstancedMesh(UNIT, outlineMats[b.tier], im.count);
-        om.instanceMatrix = im.instanceMatrix; parent.add(om);
-      }
+      if(!b.emissive) outlines[b.tier].push(...b.list);
+    }
+    // 同级别描边合并为单一 InstancedMesh，显著降低 draw call（移动端关键）
+    for(const tier of ['major','detail']){
+      const list=outlines[tier]; if(!list.length) continue;
+      const om=new THREE.InstancedMesh(UNIT, outlineMats[tier], list.length);
+      list.forEach((p,i)=>{
+        _m4.compose(_v.set(p[0],p[1],p[2]), _q.identity(), _s.set(p[3],p[4],p[5]));
+        om.setMatrixAt(i,_m4);
+      });
+      om.instanceMatrix.needsUpdate=true; om.computeBoundingSphere(); parent.add(om);
     }
   }
 }
@@ -416,7 +446,7 @@ const keyLight = new THREE.DirectionalLight(0xffffff,1.65); keyLight.position.se
 const engineLight = new THREE.PointLight(P.glow,2.0,14); scene.add(engineLight);
 
 const world = new THREE.Group(); scene.add(world);
-let shipGroup, stationGroup, stationRing, planetGroup, cloudGroup, crewGroup, crewMembers=[];
+let shipGroup, stationGroup, stationRing, planetGroup, cloudGroup, crewGroup, crewMembers=[], megaGroup;
 
 // === 卡通星空：大块星云 + 十字星芒 ===
 function buildSky(){
@@ -449,7 +479,20 @@ function buildSky(){
   sun.add(new THREE.Mesh(new THREE.CircleGeometry(7,12), new THREE.MeshBasicMaterial({ color:P.sun, fog:false })));
   sun.add(new THREE.Mesh(new THREE.CircleGeometry(10,12), new THREE.MeshBasicMaterial({ color:0xffd166, transparent:true, opacity:.35, fog:false })));
   sun.lookAt(0,0,0); scene.add(sun);
+  // 远景脉冲星：亮核 + 双极旋转光束
+  pulsar=new THREE.Group(); pulsar.position.set(74,42,-140);
+  pulsar.add(new THREE.Mesh(new THREE.CircleGeometry(4.5,8),new THREE.MeshBasicMaterial({color:0xffffff,fog:false})));
+  pulsar.add(new THREE.Mesh(new THREE.CircleGeometry(7,8),new THREE.MeshBasicMaterial({color:P.glow,transparent:true,opacity:.35,fog:false})));
+  pulsar.lookAt(0,0,0);
+  const beamG=new THREE.Group(); pulsar.add(beamG);
+  for(const s of [-1,1]){
+    const bm=new THREE.Mesh(new THREE.PlaneGeometry(2.2,46),
+      new THREE.MeshBasicMaterial({color:P.glow,transparent:true,opacity:.24,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+    bm.position.y=s*24; beamG.add(bm);
+  }
+  pulsar.userData.beams=beamG; scene.add(pulsar);
 }
+let pulsar;
 buildSky();
 
 // === 赛璐璐体素星球 ===
@@ -534,6 +577,179 @@ function buildPlanet(){
   planetGroup.add(moonG); planetGroup.userData.moon=moonG;
 }
 
+// === 行星工程：戴森聚能环 / 轨道电梯 / 防御炮台 / 环带采矿平台 ===
+let dysonRing, elevatorPod, turretGroup, miningGroup;
+function buildPlanetEngineering(){
+  megaGroup=new THREE.Group(); megaGroup.position.copy(PLANET_POS); world.add(megaGroup);
+
+  // 1. 戴森聚能环：24 段桁架 + 12 组发光集能板，倾斜包住行星
+  dysonRing=new THREE.Group(); dysonRing.rotation.set(.36,.15,-.30); megaGroup.add(dysonRing);
+  const db=new VoxelBuilder();
+  for(let i=0;i<18;i++){
+    const a=i/18*Math.PI*2, r=11.4, x=Math.cos(a)*r, z=Math.sin(a)*r;
+    db.add(x,0,z,1.55,.34,.55,i%6===0?P.accent:P.hull,{tier:'detail'});
+    if(i%3===0) db.add(x,.48,z,.55,1.25,2.3,0xffffff,{map:solarTex,tier:'detail',spec:false});
+    if(i%3===1) db.add(x,-.55,z,.4,.55,.4,P.glow,{emissive:P.glow,emissiveIntensity:1.4,tier:'detail'});
+    db.add(Math.cos(a)*9.4,0,Math.sin(a)*9.4,2.4,.2,.2,P.metal,{tier:'detail'});
+  }
+  db.build(dysonRing);
+  // 环外圈粗黑轮廓线（硬边分段）
+  const dysonInk=new THREE.MeshBasicMaterial({color:P.ink,fog:false});
+  for(let i=0;i<24;i++){
+    const a=i/24*Math.PI*2, r=12.3;
+    const m=new THREE.Mesh(UNIT,dysonInk);
+    m.position.set(Math.cos(a)*r,0,Math.sin(a)*r); m.scale.set(.34,.12,.34);
+    dysonRing.add(m);
+  }
+
+  // 2. 轨道电梯：从南极地表伸向轨道的塔架 + 升降舱
+  const eb=new VoxelBuilder();
+  for(let y=5.4;y<=17.4;y+=1.2){
+    const w=1.15-(y-5.4)*.025;
+    eb.add(0,y+.6,0,w,1.22,w,Math.floor((y-5.4)/1.2)%3===0?P.accent:P.hull,{tier:'detail'});
+    if(Math.floor((y-5.4)/1.2)%2===0) eb.add(0,y+.1,0,w*1.5,.2,w*1.5,P.metal,{tier:'detail'});
+  }
+  eb.add(0,18.0,0,2.4,.6,2.4,P.dark,{tier:'detail'});
+  eb.add(0,18.4,0,1.2,.25,1.2,P.glow,{emissive:P.glow,emissiveIntensity:1.5,tier:'detail'});
+  eb.build(megaGroup);
+  elevatorPod=new THREE.Group(); megaGroup.add(elevatorPod);
+  const pb=new VoxelBuilder();
+  pb.add(0,0,0,1.85,1.15,1.85,P.hull,{tier:'detail'});
+  pb.add(0,.68,0,1.4,.32,1.4,P.accent,{tier:'detail'});
+  pb.add(0,0,.96,1.0,.45,.1,P.glow,{emissive:P.glow,emissiveIntensity:1.5});
+  pb.build(elevatorPod);
+
+  // 3. 轨道防御炮台 × 3：绕行星赤道巡航
+  turretGroup=new THREE.Group(); megaGroup.add(turretGroup);
+  for(let i=0;i<3;i++){
+    const a=i/3*Math.PI*2+.4, r=13.4, g=new THREE.Group();
+    g.position.set(Math.cos(a)*r,Math.sin(i*1.7)*2.2,Math.sin(a)*r);
+    g.lookAt(0,0,0);
+    const tb=new VoxelBuilder();
+    tb.add(0,0,0,1.7,1.1,1.7,P.metal,{tier:'detail'});
+    tb.add(0,.75,0,.8,.45,.8,P.hull,{tier:'detail'});
+    tb.add(0,.2,1.45,.35,.35,1.9,P.dark,{tier:'detail'});
+    tb.add(0,.2,2.5,.48,.48,.3,P.accent,{emissive:P.accent,emissiveIntensity:1.1,tier:'detail'});
+    tb.add(0,-.7,0,.5,.4,.5,P.glow,{emissive:P.glow,emissiveIntensity:1.6});
+    tb.add(-1.25,0,0,.65,1.5,1.5,0xffffff,{map:solarTex,tier:'detail',spec:false});
+    tb.add(1.25,0,0,.65,1.5,1.5,0xffffff,{map:solarTex,tier:'detail',spec:false});
+    tb.build(g); turretGroup.add(g);
+  }
+
+  // 4. 环带采矿平台 × 2：带向行星发射的青色采集光束
+  miningGroup=new THREE.Group(); megaGroup.add(miningGroup);
+  for(let i=0;i<2;i++){
+    const a=i*2.7+1.1, r=10.4, g=new THREE.Group();
+    g.position.set(Math.cos(a)*r,1.2,Math.sin(a)*r);
+    g.rotation.y=-a;
+    const mb=new VoxelBuilder();
+    mb.add(0,0,0,2.6,.7,2.2,P.dark,{tier:'detail'});
+    mb.add(0,.5,0,2.0,.45,1.6,P.hull,{tier:'detail'});
+    mb.add(0,.95,-.4,.7,.7,.7,P.accent,{tier:'detail'});
+    mb.add(0,.95,.45,.55,.55,.55,P.glow,{emissive:P.glow,emissiveIntensity:1.5});
+    mb.add(-1.8,.2,0,1.2,.18,1.8,0xffffff,{map:solarTex,tier:'detail',spec:false});
+    mb.add(1.8,.2,0,1.2,.18,1.8,0xffffff,{map:solarTex,tier:'detail',spec:false});
+    // 采集光束（向内指向行星）
+    for(let k=1;k<=5;k++) mb.add(-k*1.25,-.35,0,.9,.16,.16,P.glow,{emissive:P.glow,emissiveIntensity:1.3,tier:'detail'});
+    mb.build(g); miningGroup.add(g);
+  }
+}
+
+// === 气态巨行星「赫利俄斯」：硬边条纹带 + 风暴眼 + 双层行星环 + 双卫星 ===
+const GIANT_POS=new THREE.Vector3(-54,20,-80), GIANT_R=12.5;
+let giantGroup, giantRing;
+function buildGasGiant(){
+  giantGroup=new THREE.Group(); giantGroup.position.copy(GIANT_POS); world.add(giantGroup);
+  const cells=[], cc=new THREE.Color();
+  for(let x=-6;x<=6;x++) for(let y=-6;y<=6;y++) for(let z=-6;z<=6;z++){
+    const dx=x*2.08,dy=y*2.08,dz=z*2.08, d=Math.hypot(dx,dy,dz);
+    if(d>GIANT_R+.6||d<GIANT_R-2.6) continue;
+    const lat=dy/GIANT_R;
+    let col = Math.abs(lat)>.72 ? P.bandC : (Math.floor((lat+1)*7)%2===0 ? P.bandA : P.bandB);
+    // 大风暴眼（赤道南侧）与硬边条纹扰动
+    if(lat>-.42&&lat<-.05 && Math.hypot(dx-6.5,dz-9.5)<5.2) col=P.storm;
+    else if(Math.sin(lat*19+x*.35)>.82 && Math.abs(lat)<.68) col=P.bandC;
+    cells.push([dx,dy,dz,col]);
+  }
+  const im=new THREE.InstancedMesh(UNIT,celMaterial(0xffffff,{spec:false,rim:false}),cells.length);
+  cells.forEach((c,i)=>{
+    _m4.compose(_v.set(c[0],c[1],c[2]),_q.identity(),_s.set(2.12,2.12,2.12));
+    im.setMatrixAt(i,_m4); im.setColorAt(i,cc.setHex(c[3]));
+  });
+  im.instanceMatrix.needsUpdate=true; im.computeBoundingSphere(); giantGroup.add(im);
+  giantGroup.add(new THREE.Mesh(new THREE.SphereGeometry(GIANT_R+1.9,24,18),
+    new THREE.MeshBasicMaterial({color:P.ink,side:THREE.BackSide,fog:false})));
+  // 风暴眼白色硬高光
+  const sb=new VoxelBuilder();
+  sb.add(7.2,-3.6,10.2,2.8,.9,1.2,0xffffff,{emissive:0xffffff,emissiveIntensity:.5,tier:'detail'});
+  sb.build(giantGroup);
+
+  giantRing=new THREE.Group(); giantRing.rotation.set(.52,.18,-.38); giantGroup.add(giantRing);
+  const rng=(()=>{let a=4409;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};})();
+  const rc=[];
+  for(let i=0;i<180;i++){
+    const a=rng()*Math.PI*2, r=16.5+rng()*6.5;
+    rc.push([Math.cos(a)*r,(rng()-.5)*.6,Math.sin(a)*r,.45+rng()*1.1]);
+  }
+  const rim=new THREE.InstancedMesh(UNIT,celMaterial(0xffffff,{spec:false,rim:false}),rc.length);
+  rc.forEach((c,i)=>{
+    _m4.compose(_v.set(c[0],c[1],c[2]),_q.setFromEuler(new THREE.Euler(0,c[0]*.15,0)),_s.set(c[3],c[3]*.6,c[3]));
+    rim.setMatrixAt(i,_m4); rim.setColorAt(i,cc.setHex(i%7===0?P.accent:(i%3===0?P.bandC:P.mountain)));
+  });
+  rim.instanceMatrix.needsUpdate=true; rim.computeBoundingSphere(); giantRing.add(rim);
+  const rom=new THREE.InstancedMesh(UNIT,outlineMats.detail,rc.length);
+  rom.instanceMatrix=rim.instanceMatrix; rom.computeBoundingSphere(); giantRing.add(rom);
+  // 双卫星
+  for(let k=0;k<2;k++){
+    const mb=new VoxelBuilder(), r=1.7+k*.6;
+    for(let x=-2;x<=2;x++)for(let y=-2;y<=2;y++)for(let z=-2;z<=2;z++){
+      const d=Math.hypot(x,y,z); if(d>r) continue;
+      mb.add(x*1.1,y*1.1,z*1.1,1.15,1.15,1.15,d>r*.72?P.ice:P.metal,{tier:'detail'});
+    }
+    const mg=new THREE.Group(); mb.build(mg); mg.userData.orbit=k;
+    giantGroup.add(mg); (giantGroup.userData.moons||(giantGroup.userData.moons=[])).push(mg);
+  }
+}
+
+// === 熔岩行星「赤炉」：暗岩壳 + 发光熔岩裂隙 + 破碎环 ===
+const LAVA_POS=new THREE.Vector3(58,-16,-92), LAVA_R=7.2;
+let lavaGroup;
+function buildLavaPlanet(){
+  lavaGroup=new THREE.Group(); lavaGroup.position.copy(LAVA_POS); world.add(lavaGroup);
+  const rock=[], lava=[], cc=new THREE.Color();
+  for(let x=-5;x<=5;x++)for(let y=-5;y<=5;y++)for(let z=-5;z<=5;z++){
+    const d=Math.hypot(x,y,z); if(d>LAVA_R||d<LAVA_R-2.4) continue;
+    const n=noise3(x*.75,y*.75,z*.75);
+    (Math.abs(n)<.14?lava:rock).push([x,y,z]);
+  }
+  const ri=new THREE.InstancedMesh(UNIT,celMaterial(0xffffff,{spec:false,rim:false}),rock.length);
+  rock.forEach((c,i)=>{
+    _m4.compose(_v.set(c[0],c[1],c[2]),_q.identity(),_s.set(1.02,1.02,1.02));
+    ri.setMatrixAt(i,_m4); ri.setColorAt(i,cc.setHex(i%5===0?P.dark:0x4a4464));
+  });
+  ri.instanceMatrix.needsUpdate=true; ri.computeBoundingSphere(); lavaGroup.add(ri);
+  const li=new THREE.InstancedMesh(UNIT,new THREE.MeshBasicMaterial({color:0xffffff}),lava.length);
+  lava.forEach((c,i)=>{
+    _m4.compose(_v.set(c[0],c[1],c[2]),_q.identity(),_s.set(1.06,1.06,1.06));
+    li.setMatrixAt(i,_m4); li.setColorAt(i,cc.setHex(i%3===0?P.sun:(i%2===0?P.lava:P.ember)));
+  });
+  li.instanceMatrix.needsUpdate=true; li.computeBoundingSphere(); lavaGroup.add(li);
+  lavaGroup.add(new THREE.Mesh(new THREE.SphereGeometry(LAVA_R+1.25,20,16),
+    new THREE.MeshBasicMaterial({color:P.ink,side:THREE.BackSide,fog:false})));
+  // 破碎岩环
+  const rng=(()=>{let a=3307;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+    t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};})();
+  const rb=new VoxelBuilder(), frags=[];
+  for(let i=0;i<56;i++){
+    const a=rng()*Math.PI*2, r=10+rng()*4;
+    frags.push([Math.cos(a)*r,(rng()-.5)*1.4,Math.sin(a)*r,.4+rng()*1.2]);
+  }
+  frags.forEach((c,i)=>rb.add(c[0],c[1],c[2],c[3],c[3]*.8,c[3],i%6===0?P.lava:P.dark,{tier:'detail'}));
+  const fg=new THREE.Group(); fg.rotation.set(.2,.1,.45); rb.build(fg); lavaGroup.add(fg);
+  lavaGroup.userData.ring=fg;
+}
+
 // === 3 头身 Q 版船员（大面罩高光 + 粗黑描边） ===
 function addCrew(builder,x,y,z,suitColor,facing){
   const g=new THREE.Group(); g.position.set(x,y,z); g.rotation.y=facing;
@@ -587,10 +803,9 @@ function buildStation(){
     b.add(s*10.6,0,0,3.4,.18,5.2,0xffffff,{map:solarTex,tier:'detail',spec:false});
     b.add(0,0,s*10.6,5.2,.18,3.4,0xffffff,{map:solarTex,tier:'detail',spec:false});
   }
-  b.add(-3.4,-1.1,6.6,5.2,.45,5.2,P.dark); b.add(-3.4,-.85,6.6,4.4,.08,4.4,P.metal,{tier:'detail'});
-  b.add(-3.4,-.79,8.4,2.6,.06,.25,P.accent,{emissive:P.accent,emissiveIntensity:.9});
-  b.add(-3.4,-.79,4.8,2.6,.06,.25,P.accent,{emissive:P.accent,emissiveIntensity:.9});
   b.build(stationGroup);
+
+  buildPad();
 
   stationRing=new THREE.Group(); stationGroup.add(stationRing);
   const rb=new VoxelBuilder();
@@ -604,10 +819,57 @@ function buildStation(){
 
   crewGroup=new THREE.Group(); stationGroup.add(crewGroup);
   crewMembers=[
-    addCrew(crewGroup,-5.8,-.75,7.4,P.accent,3.28),
-    addCrew(crewGroup,-3.4,-.75,8.0,P.glow,3.14),
-    addCrew(crewGroup,-1.0,-.75,7.4,P.hull,3.00)
+    addCrew(crewGroup,-6.6,-.72,9.6,P.accent,3.28),
+    addCrew(crewGroup,-0.2,-.72,9.6,P.hull,3.00),
+    addCrew(crewGroup,-3.4,-.72,4.8,P.glow,3.14)
   ];
+}
+
+// === 升级版停机坪：警示框 / H 停机标 / 四角呼吸灯 / 折叠机械臂 / 补给光柱 ===
+let padGroup, padLights=[], padArms=[], padBeam;
+function buildPad(){
+  padGroup=new THREE.Group(); stationGroup.add(padGroup);
+  const cx=-3.4, cz=8.0;
+  const b=new VoxelBuilder();
+  b.add(cx,-1.1,cz,8.6,.5,8.6,P.dark);
+  b.add(cx,-.82,cz,7.9,.12,7.9,P.metal,{tier:'detail'});
+  // 黄黑警示条纹边框（交替色块）
+  for(let i=0;i<8;i++){
+    const off=-3.5+i, col=i%2===0?P.warn:P.dark;
+    b.add(cx+off,-.74,cz-4.0,.95,.08,.38,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
+    b.add(cx+off,-.74,cz+4.0,.95,.08,.38,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
+    b.add(cx-4.0,-.74,cz+off,.38,.08,.95,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
+    b.add(cx+4.0,-.74,cz+off,.38,.08,.95,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
+  }
+  // 中央 H 停机标（青色发光）
+  b.add(cx-1.05,-.73,cz,.38,.06,2.5,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
+  b.add(cx+1.05,-.73,cz,.38,.06,2.5,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
+  b.add(cx,-.73,cz,.38,.06,2.1,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
+  // 四角引导灯柱与侧面补给桩
+  for(const sx of [-1,1]) for(const sz of [-1,1]){
+    b.add(cx+sx*4.0,-.45,cz+sz*4.0,.42,1.15,.42,P.hull,{tier:'detail'});
+    b.add(cx+sx*4.0,-1.0,cz+sz*4.0,.7,.18,.7,P.accent,{emissive:P.accent,emissiveIntensity:.5,tier:'detail'});
+    const lamp=new THREE.Mesh(UNIT,new THREE.MeshBasicMaterial({color:P.glow,fog:false}));
+    lamp.position.set(cx+sx*4.0,.28,cz+sz*4.0); lamp.scale.set(.5,.42,.5);
+    padGroup.add(lamp); padLights.push(lamp);
+  }
+  b.build(padGroup);
+
+  // 两侧折叠机械臂：停靠时向内收拢
+  for(const s of [-1,1]){
+    const arm=new THREE.Group(); arm.position.set(cx+s*4.55,-.45,cz); padGroup.add(arm);
+    const ab=new VoxelBuilder();
+    ab.add(0,0,0,.55,.9,.9,P.accent,{tier:'detail'});
+    ab.add(-s*.9,.25,0,1.5,.32,.42,P.hull,{tier:'detail'});
+    ab.add(-s*1.8,.25,0,.45,.55,.55,P.dark,{tier:'detail'});
+    ab.add(-s*1.8,.6,0,.3,.22,.3,P.glow,{emissive:P.glow,emissiveIntensity:1.5,tier:'detail'});
+    ab.build(arm); arm.userData.side=s; padArms.push(arm);
+  }
+
+  // 补给能量光柱（停靠时显示）
+  padBeam=new THREE.Mesh(new THREE.CylinderGeometry(1.5,2.2,4.2,8,1,true),
+    new THREE.MeshBasicMaterial({color:P.glow,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+  padBeam.position.set(cx,1.35,cz); padBeam.visible=false; padGroup.add(padBeam);
 }
 
 // === 飞船 PICO-07（含手绘硬边高光贴片与分色细节） ===
@@ -639,6 +901,89 @@ function buildShip(){
   b.add(0,2.05,2.6,.34,.28,.9,P.hull,{tier:'detail'});
   b.build(shipGroup);
   shipGroup.scale.setScalar(.85);
+}
+
+// === 战舰：「堡垒级」战列巡洋舰「阿卡迪亚」+ 护航机编队 + 工业运输舰 ===
+const WARSHIP_POS=new THREE.Vector3(34,8,-48);
+let warshipGroup, escorts=[], freighterGroup;
+function buildWarships(){
+  warshipGroup=new THREE.Group(); warshipGroup.position.copy(WARSHIP_POS);
+  warshipGroup.rotation.y=-.52; world.add(warshipGroup);
+  const b=new VoxelBuilder();
+  // 主舰体：阶梯收窄的楔形舰首 + 分段装甲
+  b.add(0,0,-2,4.4,2.0,13,P.metal);
+  b.add(0,0,-10.5,3.3,1.6,5.0,P.hull);
+  b.add(0,0,-14.2,2.1,1.1,3.0,P.hull);
+  b.add(0,0,6.5,4.8,2.3,5.5,P.dark);
+  b.add(0,1.15,-2,3.4,.3,11.5,P.hull);
+  b.add(0,-1.15,-2,3.6,.3,11.5,P.dark,{tier:'detail'});
+  // 舰首橙色识别条纹与白色硬高光
+  b.add(0,1.35,-8.5,1.4,.1,6.2,P.accent,{tier:'detail'});
+  b.add(-1.45,.75,-5, .2,.14,8.5,0xffffff,{emissive:0xffffff,emissiveIntensity:.3,tier:'detail'});
+  // 上层舰桥塔
+  b.add(0,1.8,1.0,2.8,1.8,4.6,P.hull);
+  b.add(0,3.0,0.5,2.0,1.1,3.0,P.metal);
+  b.add(0,3.75,0.0,1.3,.7,1.8,P.dark,{tier:'detail'});
+  b.add(0,4.25,-.2,.25,1.2,.25,P.accent,{tier:'detail'});
+  b.add(0,3.3,-1.1,1.7,.42,.14,P.glow,{emissive:P.glow,emissiveIntensity:1.3});
+  for(const s of [-1,1]){
+    b.add(s*1.5,1.9,1.0,.12,.55,3.4,P.glow,{emissive:P.glow,emissiveIntensity:1.1});
+    // 舷侧装甲与机库舱门
+    b.add(s*2.55,0,-1.5,1.0,1.4,10.5,P.hull);
+    b.add(s*3.1,-.1,-1.5,.22,.55,8.0,P.dark,{tier:'detail'});
+    b.add(s*3.22,-.1,-1.5,.1,.22,7.2,P.glow,{emissive:P.glow,emissiveIntensity:.9});
+    // 双联装主炮塔 × 2（前 / 后）
+    for(const tz of [-8.2,2.8]){
+      b.add(s*2.1,1.25,tz,1.5,.85,1.7,P.dark,{tier:'detail'});
+      b.add(s*2.1,1.7,tz,1.1,.35,1.2,P.accent,{tier:'detail'});
+      b.add(s*2.1-0.32,1.45,tz-2.0,.26,.26,2.7,P.metal,{tier:'detail'});
+      b.add(s*2.1+0.32,1.45,tz-2.0,.26,.26,2.7,P.metal,{tier:'detail'});
+      b.add(s*2.1-0.32,1.45,tz-3.4,.3,.3,.25,P.glow,{emissive:P.glow,emissiveIntensity:1.4});
+      b.add(s*2.1+0.32,1.45,tz-3.4,.3,.3,.25,P.glow,{emissive:P.glow,emissiveIntensity:1.4});
+    }
+    // 侧翼太阳能/散热鳍
+    b.add(s*3.8,.4,4.5,2.2,.18,3.8,0xffffff,{map:solarTex,tier:'detail',spec:false});
+    // 尾部引擎阵列 × 2
+    b.add(s*1.35,-.2,9.6,1.6,1.5,1.4,P.dark,{tier:'detail'});
+    b.add(s*1.35,-.2,10.4,1.15,1.1,.22,P.glow,{emissive:P.glow,emissiveIntensity:2.0});
+    b.add(s*1.35,-.2,10.6,.6,.6,.18,0xffffff,{emissive:0x9ff6ff,emissiveIntensity:2.6});
+  }
+  b.add(0,-.2,9.6,1.6,1.5,1.4,P.dark,{tier:'detail'});
+  b.add(0,-.2,10.4,1.15,1.1,.22,P.glow,{emissive:P.glow,emissiveIntensity:2.0});
+  b.build(warshipGroup);
+
+  // 护航拦截机 × 3：三角翼 + 青色引擎，绕战舰编队巡逻
+  for(let i=0;i<3;i++){
+    const g=new THREE.Group(); const eb=new VoxelBuilder();
+    eb.add(0,0,0,1.2,.55,2.4,P.hull,{tier:'detail'});
+    eb.add(0,.42,-.2,.75,.4,1.0,P.glow,{emissive:P.glow,emissiveIntensity:.9});
+    eb.add(0,0,-1.5,.7,.4,1.0,P.accent,{tier:'detail'});
+    for(const s of [-1,1]){
+      eb.add(s*1.15,-.05,.35,1.5,.16,1.3,P.metal,{tier:'detail'});
+      eb.add(s*1.85,.02,.65,.2,.24,.9,P.accent,{tier:'detail'});
+    }
+    eb.add(0,-.2,1.3,.6,.55,.3,P.glow,{emissive:P.glow,emissiveIntensity:2.0});
+    eb.build(g); warshipGroup.add(g); escorts.push(g);
+  }
+
+  // 工业运输舰「驮兽」：模块化货柜拼接，停泊在战舰侧后方
+  freighterGroup=new THREE.Group();
+  freighterGroup.position.set(WARSHIP_POS.x-13,WARSHIP_POS.y-6,WARSHIP_POS.z+11);
+  freighterGroup.rotation.y=-.35; world.add(freighterGroup);
+  const fb=new VoxelBuilder();
+  fb.add(0,0,0,2.0,1.4,9.5,P.dark);
+  fb.add(0,1.0,-3.0,2.2,1.1,2.2,P.hull);
+  fb.add(0,1.1,-4.3,1.6,.6,.14,P.glow,{emissive:P.glow,emissiveIntensity:1.2});
+  for(let i=0;i<4;i++){
+    const z=-1.0+i*2.2, col=i%2===0?P.accent:P.hull;
+    for(const s of [-1,1]) fb.add(s*1.65,.2,z,1.1,1.2,1.85,col,{tier:'detail'});
+    fb.add(0,1.05,z,3.6,.18,.35,P.metal,{tier:'detail'});
+  }
+  for(const s of [-1,1]){
+    fb.add(s*1.1,0,5.1,.95,.9,1.0,P.dark,{tier:'detail'});
+    fb.add(s*1.1,0,5.65,.65,.62,.18,P.glow,{emissive:P.glow,emissiveIntensity:1.8});
+  }
+  fb.build(freighterGroup);
 }
 
 // === 引擎尾焰（方块粒子，硬色阶） ===
@@ -748,7 +1093,8 @@ function updateGuide(t){
   }
   guideMesh.instanceMatrix.needsUpdate=true;
 }
-buildPlanet(); buildStation(); buildShip(); buildDebris();
+buildPlanet(); buildPlanetEngineering(); buildGasGiant(); buildLavaPlanet();
+buildStation(); buildShip(); buildWarships(); buildDebris();
 
 // === 输入 / 镜头 / 聚焦 ===
 const keys={}, input={x:0,y:0,boost:false};
@@ -759,12 +1105,20 @@ const camTarget=new THREE.Vector3().copy(shipPos), camGoal=new THREE.Vector3();
 const FOCUS={
   ship:{dist:27,pitch:.52,yaw:.28,title:'PICO-07 轻型探索艇',desc:'粗黑轮廓 / 3 阶硬边明暗 / 硬高光贴片'},
   station:{dist:25,pitch:.42,yaw:.28,title:'「灯塔」轨道空间站',desc:'分级描边 / 像素太阳能板 / 旋转居住环'},
+  pad:{dist:25,pitch:.72,yaw:.25,title:'「灯塔」停机坪 D-01',desc:'警示框 / H 停机标 / 呼吸引导灯 / 折叠机械臂'},
   planet:{dist:30,pitch:.36,yaw:.28,title:'体素行星 · 苍蓝 Ⅳ',desc:'色块生物群系 / 硬边云影 / 青色轮廓光'},
+  mega:{dist:42,pitch:.40,yaw:.28,title:'苍蓝轨道工程群',desc:'戴森聚能环 / 轨道电梯 / 防御炮台 / 环带采矿台'},
+  warship:{dist:36,pitch:.40,yaw:2.28,title:'「堡垒级」战列巡洋舰 · 阿卡迪亚',desc:'双联主炮 / 舰桥 / 引擎阵列 / 护航机编队'},
+  giant:{dist:56,pitch:.32,yaw:.28,title:'气态巨行星 · 赫利俄斯',desc:'硬边条纹带 / 风暴眼 / 双层行星环 / 双卫星'},
+  lava:{dist:32,pitch:.36,yaw:-.20,title:'熔岩行星 · 赤炉',desc:'暗岩壳 / 发光熔岩裂隙 / 破碎岩环'},
   crew:{dist:19,pitch:.22,yaw:.12,title:'船员设定 · 3 头身 Q 版',desc:'舰长橙 / 工程师青 / 科考员白 · 大面罩反光'}
 };
+const PAD_POS=new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-3.4,-.9,8.0).multiplyScalar(STATION_SCALE));
 const focusPoints={
-  ship:()=>shipPos, station:()=>STATION_POS, planet:()=>PLANET_POS,
-  crew:()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-3.4,2.1,7.6).multiplyScalar(STATION_SCALE))
+  ship:()=>shipPos, station:()=>STATION_POS, pad:()=>PAD_POS,
+  planet:()=>PLANET_POS, mega:()=>PLANET_POS, warship:()=>WARSHIP_POS,
+  giant:()=>GIANT_POS, lava:()=>LAVA_POS,
+  crew:()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-3.4,2.1,7.2).multiplyScalar(STATION_SCALE))
 };
 function setFocus(f){
   focus=f;
@@ -805,7 +1159,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture']) boostBtn.add
 
 // === 轻量停靠交互：靠近空间站自动出现「停靠」，自动对齐停机坪并补给 ===
 const dockBtn=document.getElementById('dock'), toastEl=document.getElementById('toast');
-const DOCK_POS=new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-3.4,-.6,10.5).multiplyScalar(STATION_SCALE));
+const DOCK_POS=new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-3.4,.1,8.0).multiplyScalar(STATION_SCALE));
 let docked=false, dockTimer=0, dockCelebrate=0, toastTimer=0;
 function showToast(msg){
   toastEl.textContent=msg; toastEl.classList.add('show');
@@ -867,7 +1221,7 @@ function animate(){
   tmp.copy(shipPos).sub(PLANET_POS);
   if(tmp.length()<PLANET_R+3.4) shipPos.copy(PLANET_POS).add(tmp.normalize().multiplyScalar(PLANET_R+3.4));
   tmp.copy(shipPos).sub(STATION_POS);
-  if(tmp.length()<6.2&&tmp.y<4) shipPos.copy(STATION_POS).add(tmp.normalize().multiplyScalar(6.2));
+  if(dockTimer<=0&&tmp.length()<5.0&&tmp.y<4) shipPos.copy(STATION_POS).add(tmp.normalize().multiplyScalar(5.0));
   if(move.lengthSq()>.001){
     const targetYaw=Math.atan2(-move.x,-move.z);
     let diff=((targetYaw-shipYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
@@ -885,6 +1239,31 @@ function animate(){
   engineLight.position.copy(tmp); engineLight.intensity=boosting?3.6:2.0;
   planetGroup.rotation.y=t*.045; cloudGroup.rotation.y=t*.075;
   planetGroup.userData.moon.position.set(Math.cos(t*.22)*12,5+Math.sin(t*.4)*.6,Math.sin(t*.22)*12);
+  // 行星工程动效
+  dysonRing.rotation.y=t*.06;
+  elevatorPod.position.y=6.2+(Math.sin(t*.55)*.5+.5)*10.5;
+  turretGroup.rotation.y=t*.12;
+  miningGroup.rotation.y=-t*.05;
+  // 远景天体动效
+  giantGroup.rotation.y=t*.025; giantRing.rotation.z=-.38+Math.sin(t*.04)*.03;
+  giantGroup.userData.moons.forEach((m,i)=>{
+    const a=t*(.18-i*.06)+i*2.6, r=22+i*5;
+    m.position.set(Math.cos(a)*r,Math.sin(a*1.3)*3,Math.sin(a)*r);
+  });
+  lavaGroup.rotation.y=-t*.06; lavaGroup.userData.ring.rotation.z=.45+t*.03;
+  pulsar.userData.beams.rotation.z=t*.35;
+  // 战舰护航机编队
+  escorts.forEach((e,i)=>{
+    const a=t*.55+i/3*Math.PI*2, r=9.5;
+    e.position.set(Math.cos(a)*r,Math.sin(t*1.3+i*2)*1.8+2.5,Math.sin(a)*r-1);
+    e.rotation.y=-a+Math.PI/2;
+  });
+  freighterGroup.position.y=WARSHIP_POS.y-6+Math.sin(t*.7)*.25;
+  // 停机坪引导灯 / 机械臂 / 补给光柱
+  padLights.forEach((l,i)=>{ const s=.85+.35*Math.sin(t*4+i*1.6); l.scale.set(.5*s,.42*s,.5*s); });
+  padArms.forEach(a=>{ a.rotation.y=a.userData.side*(dockTimer>0?.45:0); });
+  padBeam.visible=dockTimer>0;
+  if(padBeam.visible) padBeam.scale.set(1+Math.sin(t*8)*.08,1,1+Math.sin(t*8)*.08);
   stationRing.rotation.y=-t*.14;
   crewMembers.forEach((m,i)=>{ if(m.userData.arm) m.userData.arm.rotation.z=.25+Math.sin(t*2.2+i*1.7)*(docked?1.4:.28); });
   for(const r of debrisGroup.userData.rocks){
@@ -908,7 +1287,7 @@ function animate(){
   const stDist=shipPos.distanceTo(STATION_POS);
   document.getElementById('dst').textContent=String(Math.round(stDist)).padStart(2,'0');
   document.getElementById('barfill').style.width=Math.round(energy*100)+'%';
-  dockBtn.classList.toggle('show', focus==='ship' && dockTimer<=0 && stDist<11.5);
+  dockBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && stDist<12.5);
 }
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
