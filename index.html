@@ -55,6 +55,13 @@
   #bar{ width:48px; height:7px; border:2px solid var(--line); background:#0d112c; margin-top:4px; }
   #barfill{ height:100%; width:100%; background:var(--accent); }
 
+  #radar{ position:fixed; z-index:6; left:calc(env(safe-area-inset-left) + 18px);
+          bottom:calc(env(safe-area-inset-bottom) + 186px); width:108px; height:108px; border-radius:50%;
+          border:3px solid var(--line); background:rgba(28,36,88,.72);
+          box-shadow:4px 4px 0 var(--shadow), inset 0 0 0 2px rgba(255,255,255,.12);
+          padding:0; cursor:pointer; touch-action:none; overflow:hidden; }
+  #radar canvas{ display:block; width:100%; height:100%; }
+  #radar:focus-visible{ outline:2px solid var(--glow); outline-offset:2px; }
   #stick{ position:fixed; z-index:6; left:calc(env(safe-area-inset-left) + 18px);
           bottom:calc(env(safe-area-inset-bottom) + 64px); width:108px; height:108px; border-radius:50%;
           border:3px solid var(--line); background:rgba(28,36,88,.72);
@@ -151,6 +158,7 @@
     <div class="s">赛璐璐风格 · 美术规格验证 DEMO</div>
   </div>
   <div id="tools">
+    <button class="btn" id="soundBtn" aria-label="音效开关">音效 开</button>
     <button class="btn" id="perfBtn">画质 高</button>
     <button class="btn" id="specBtn">规格</button>
   </div>
@@ -176,6 +184,7 @@
 </div>
 
 <div id="speedlines"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<button id="radar" title="星图雷达 · 点击地标自动导航" aria-label="星图雷达，点击地标自动导航"><canvas id="radarCv" width="102" height="102"></canvas></button>
 <div id="stick"><div id="knob"></div><div class="lbl">MOVE</div></div>
 <button id="boost">BOOST<small>推进</small></button>
 <button id="dock">停靠<small>补给</small></button>
@@ -226,6 +235,7 @@
       <li>手机：左下摇杆移动 / BOOST 加速 / 空白拖动转视角；桌面：WASD + Shift + 鼠标拖拽 + 滚轮</li>
       <li>靠近「灯塔」空间站时右下出现 <code>停靠</code>：自动对接停机坪、补满能量，船员加速挥手迎接；飞离星港后右下切换为 <code>返航</code>，一键自动导航回港</li>
       <li>航行区半径 <code>135</code>，覆盖全部天体与战舰；进入 <code>105</code> 外围后星流柔和减速并亮起青色边界提示，推摇杆可随时打断返航</li>
+      <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
       <li>顶部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格</li>
     </ul>
     <button class="btn close" id="closeBtn">返回航行</button>
@@ -1164,7 +1174,7 @@ function setFocus(f){
   camDist=FOCUS[f].dist; camPitch=FOCUS[f].pitch; camYaw=FOCUS[f].yaw;
   camTarget.copy(focusPoints[f]());
 }
-document.querySelectorAll('.chip[data-f]').forEach(el=>el.addEventListener('click',()=>setFocus(el.dataset.f)));
+document.querySelectorAll('.chip[data-f]').forEach(el=>el.addEventListener('click',()=>{ audioInit(); sfx.click(); setFocus(el.dataset.f); }));
 
 const tuneBtn=document.getElementById('tuneBtn');
 let boldOutline=true;
@@ -1191,7 +1201,7 @@ stick.addEventListener('pointermove',e=>{ if(e.pointerId===stickId) stickMove(e)
 function stickEnd(e){ if(e.pointerId===stickId){ stickId=null; input.x=input.y=0; knob.style.transform=''; } }
 stick.addEventListener('pointerup',stickEnd); stick.addEventListener('pointercancel',stickEnd);
 const boostBtn=document.getElementById('boost');
-boostBtn.addEventListener('pointerdown',e=>{ input.boost=true; boostBtn.classList.add('on'); boostBtn.setPointerCapture(e.pointerId); });
+boostBtn.addEventListener('pointerdown',e=>{ input.boost=true; boostBtn.classList.add('on'); boostBtn.setPointerCapture(e.pointerId); sfx.boost(); });
 for(const ev of ['pointerup','pointercancel','lostpointercapture']) boostBtn.addEventListener(ev,()=>{ input.boost=false; boostBtn.classList.remove('on'); });
 
 // === 轻量停靠交互：靠近空间站自动出现「停靠」，自动对齐停机坪并补给 ===
@@ -1202,24 +1212,135 @@ function showToast(msg){
   toastEl.textContent=msg; toastEl.classList.add('show');
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>toastEl.classList.remove('show'),2300);
 }
+// === 程序化音效：WebAudio 合成，零外部音频资源 ===
+const soundBtn=document.getElementById('soundBtn');
+let audioCtx=null, soundOn=true, engineGain=null, boostSfxAt=0;
+function audioInit(){
+  if(audioCtx){ if(audioCtx.state==='suspended'&&!document.hidden) audioCtx.resume(); return; }
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC) return;
+    audioCtx=new AC();
+    const osc=audioCtx.createOscillator(), lp=audioCtx.createBiquadFilter();
+    osc.type='triangle'; osc.frequency.value=58;
+    lp.type='lowpass'; lp.frequency.value=220;
+    engineGain=audioCtx.createGain(); engineGain.gain.value=0;
+    osc.connect(lp); lp.connect(engineGain); engineGain.connect(audioCtx.destination);
+    osc.start();
+  }catch(e){ audioCtx=null; engineGain=null; }
+}
+function tone(freq,dur,type,vol,delay,freq2){
+  if(!soundOn||!audioCtx) return;
+  try{
+    const t0=audioCtx.currentTime+(delay||0);
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||'square'; o.frequency.setValueAtTime(freq,t0);
+    if(freq2) o.frequency.exponentialRampToValueAtTime(freq2,t0+dur);
+    g.gain.setValueAtTime(.0001,t0);
+    g.gain.linearRampToValueAtTime(vol||.04,t0+.012);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0+dur+.02);
+  }catch(e){}
+}
+const sfx={
+  click:()=>tone(720,.06,'square',.03,0,960),
+  boost:()=>{ const now=performance.now(); if(now-boostSfxAt<400) return; boostSfxAt=now; tone(120,.24,'sawtooth',.05,0,260); },
+  dock:()=>{ tone(440,.12,'triangle',.055,0); tone(554,.12,'triangle',.055,.11); tone(659,.22,'triangle',.055,.22); },
+  nav:()=>{ tone(523,.1,'square',.035,0); tone(784,.14,'square',.035,.1); },
+  warn:()=>{ tone(190,.14,'sawtooth',.035,0); tone(150,.16,'sawtooth',.035,.17); }
+};
+function audioSetEngine(level){
+  if(!audioCtx||!engineGain) return;
+  engineGain.gain.setTargetAtTime(soundOn&&!document.hidden?level:0,audioCtx.currentTime,.08);
+}
+soundBtn.addEventListener('click',()=>{
+  soundOn=!soundOn;
+  soundBtn.textContent=soundOn?'音效 开':'音效 关';
+  if(soundOn){ audioInit(); sfx.click(); } else audioSetEngine(0);
+});
+addEventListener('pointerdown',audioInit,{passive:true});
+addEventListener('keydown',audioInit,{passive:true});
+document.addEventListener('visibilitychange',()=>{
+  if(!audioCtx) return;
+  if(document.hidden) audioCtx.suspend(); else if(soundOn) audioCtx.resume();
+});
 // === 深空边界与自动返航：覆盖全部地标，软减速替代硬空气墙 ===
 const SOFT_LIMIT=105, HARD_LIMIT=135;
 const RETURN_POS=new THREE.Vector3(2,0,-4);
 const returnBtn=document.getElementById('returnBtn'), edgeWarnEl=document.getElementById('edgeWarn');
-let returnTimer=0, edgeWarned=false;
+let returnTimer=0, edgeWarned=false, navTarget=null, navActive=false;
 dockBtn.addEventListener('pointerdown',e=>{
-  e.stopPropagation();
-  dockTimer=1.15; docked=true; dockCelebrate=3.2; returnTimer=0; edgeWarned=false; edgeWarnEl.classList.remove('show');
+  e.stopPropagation(); audioInit(); sfx.click();
+  dockTimer=1.15; docked=true; dockCelebrate=3.2; returnTimer=0; navActive=false; navTarget=null;
+  edgeWarned=false; edgeWarnEl.classList.remove('show');
   input.x=input.y=input.boost=0; knob.style.transform='';
   boostBtn.classList.remove('on');
   showToast('正在对接「灯塔」停机坪…');
 });
 returnBtn.addEventListener('pointerdown',e=>{
-  e.stopPropagation();
-  returnTimer=2.4; dockTimer=0; docked=false; dockCelebrate=0;
+  e.stopPropagation(); audioInit(); sfx.nav();
+  returnTimer=2.4; dockTimer=0; docked=false; dockCelebrate=0; navActive=false; navTarget=null;
   input.x=input.y=input.boost=0; knob.style.transform='';
   boostBtn.classList.remove('on');
   showToast('自动返航 · 返回「灯塔」星港航道');
+});
+// === 星图雷达：2D Canvas 按相机朝向投影地标，点击标记自动导航 ===
+const radarBtn=document.getElementById('radar'), radarCv=document.getElementById('radarCv');
+const rctx=radarCv.getContext('2d');
+const RADAR_R=46, RADAR_RANGE=135;
+const LANDMARKS=[
+  {n:'灯塔星港',s:'S',p:STATION_POS,c:'#3CE6F5'},
+  {n:'苍蓝Ⅳ',s:'P',p:PLANET_POS,c:'#6FD3FF'},
+  {n:'赫利俄斯',s:'G',p:GIANT_POS,c:'#FFD166'},
+  {n:'赤炉',s:'L',p:LAVA_POS,c:'#FF7B3D'},
+  {n:'阿卡迪亚',s:'W',p:WARSHIP_POS,c:'#FFF6E8'}
+];
+let radarHits=[];
+function drawRadar(){
+  const w=radarCv.width, h=radarCv.height, cx=w/2, cy=h/2;
+  rctx.clearRect(0,0,w,h);
+  rctx.strokeStyle='rgba(255,255,255,.22)'; rctx.lineWidth=1;
+  rctx.beginPath(); rctx.arc(cx,cy,RADAR_R,0,Math.PI*2); rctx.stroke();
+  rctx.beginPath(); rctx.arc(cx,cy,RADAR_R*.55,0,Math.PI*2); rctx.stroke();
+  rctx.beginPath(); rctx.moveTo(cx,cy-RADAR_R); rctx.lineTo(cx,cy+RADAR_R);
+  rctx.moveTo(cx-RADAR_R,cy); rctx.lineTo(cx+RADAR_R,cy); rctx.stroke();
+  const cos=Math.cos(camYaw), sin=Math.sin(camYaw), k=RADAR_R/RADAR_RANGE;
+  radarHits=[];
+  for(const lm of LANDMARKS){
+    const dx=lm.p.x-shipPos.x, dz=lm.p.z-shipPos.z;
+    const u=dx*cos-dz*sin, v=-dx*sin-dz*cos;
+    const d=Math.hypot(u,v)||1, sc=Math.min(1,RADAR_RANGE/d);
+    const px=cx+u*sc*k, py=cy-v*sc*k;
+    const targeted=navTarget&&navTarget.distanceTo(lm.p)<1;
+    if(d>RADAR_RANGE){
+      rctx.fillStyle=lm.c; rctx.globalAlpha=.65;
+      rctx.beginPath(); rctx.arc(px,py,2.5,0,Math.PI*2); rctx.fill(); rctx.globalAlpha=1;
+    }else{
+      rctx.fillStyle=lm.c; rctx.strokeStyle='#0B0C1C'; rctx.lineWidth=1.5;
+      rctx.fillRect(px-4,py-4,8,8); rctx.strokeRect(px-4,py-4,8,8);
+      rctx.fillStyle='#12142b'; rctx.font='bold 7px monospace'; rctx.textAlign='center';
+      rctx.textBaseline='middle'; rctx.fillText(lm.s,px,py+.5);
+      if(targeted){ rctx.strokeStyle='#3CE6F5'; rctx.lineWidth=2; rctx.strokeRect(px-7,py-7,14,14); }
+    }
+    radarHits.push({x:px,y:py,lm});
+  }
+  rctx.fillStyle='#FFF6E8'; rctx.strokeStyle='#0B0C1C'; rctx.lineWidth=1.5;
+  rctx.beginPath(); rctx.moveTo(cx,cy-6); rctx.lineTo(cx+5,cy+5);
+  rctx.lineTo(cx,cy+2); rctx.lineTo(cx-5,cy+5); rctx.closePath(); rctx.fill(); rctx.stroke();
+  rctx.fillStyle='rgba(255,255,255,.6)'; rctx.font='bold 8px monospace';
+  rctx.textAlign='center'; rctx.textBaseline='alphabetic'; rctx.fillText('RADAR',cx,h-5);
+}
+radarBtn.addEventListener('pointerdown',e=>{
+  e.stopPropagation(); audioInit(); sfx.click();
+  const r=radarCv.getBoundingClientRect();
+  const x=(e.clientX-r.left)/r.width*radarCv.width, y=(e.clientY-r.top)/r.height*radarCv.height;
+  let best=null, bd=24;
+  for(const hit of radarHits){ const d=Math.hypot(hit.x-x,hit.y-y); if(d<bd){ bd=d; best=hit.lm; } }
+  if(!best){ showToast('点击雷达上的标记可自动导航'); return; }
+  navTarget=best.p.clone(); navActive=true; returnTimer=0; dockTimer=0; docked=false; dockCelebrate=0;
+  input.x=input.y=input.boost=0; knob.style.transform=''; boostBtn.classList.remove('on');
+  sfx.nav(); showToast('自动导航 · 前往'+best.n);
 });
 let dragId=null,lastX=0,lastY=0;
 renderer.domElement.addEventListener('pointerdown',e=>{ dragId=e.pointerId; lastX=e.clientX; lastY=e.clientY; });
@@ -1271,7 +1392,7 @@ function animate(){
     speed*=(1-Math.min(1,dt*6));
     energy=Math.min(1,energy+dt*1.1);
     if(mag>.01){ dockTimer=0; docked=false; dockCelebrate=0; showToast('已脱离停机坪'); }
-    else if(dockTimer<=0){ energy=1; showToast('停靠完成 · 能量补满，船员已迎接'); }
+    else if(dockTimer<=0){ energy=1; sfx.dock(); showToast('停靠完成 · 能量补满，船员已迎接'); }
   }
   if(returnTimer>0){
     returnTimer-=dt;
@@ -1280,7 +1401,18 @@ function animate(){
     if(tmp.lengthSq()>.04) shipYaw=angleLerp(shipYaw,Math.atan2(-tmp.x,-tmp.z),Math.min(1,dt*5));
     speed*=(1-Math.min(1,dt*3));
     if(mag>.01){ returnTimer=0; showToast('已接管手动航行'); }
-    else if(returnTimer<=0){ showToast('已返回「灯塔」星港航道'); }
+    else if(returnTimer<=0){ sfx.dock(); showToast('已返回「灯塔」星港航道'); }
+  }
+  if(navActive&&navTarget){
+    const toNav=tmp.copy(navTarget).sub(shipPos), distNav=toNav.length();
+    if(distNav<6){ navActive=false; navTarget=null; speed=0; sfx.dock(); showToast('已抵达目标空域'); }
+    else if(mag>.01){ navActive=false; navTarget=null; showToast('已接管手动航行'); }
+    else{
+      const ns=15;
+      shipPos.addScaledVector(toNav.normalize(),Math.min(distNav,ns*dt));
+      shipYaw=angleLerp(shipYaw,Math.atan2(-toNav.x,-toNav.z),Math.min(1,dt*5));
+      speed=ns;
+    }
   }
   shipPos.addScaledVector(move,speed*dt);
   let dh=Math.hypot(shipPos.x,shipPos.z);
@@ -1288,7 +1420,7 @@ function animate(){
     const over=(dh-SOFT_LIMIT)/(HARD_LIMIT-SOFT_LIMIT);
     const pull=(dh-SOFT_LIMIT)*Math.min(1,dt*(.55+Math.min(1,over)*1.9));
     shipPos.x*=1-pull/dh; shipPos.z*=1-pull/dh;
-    if(!edgeWarned){ edgeWarned=true; edgeWarnEl.classList.add('show'); showToast('进入深空外围 · 星流减速，可点「返航」'); }
+    if(!edgeWarned){ edgeWarned=true; sfx.warn(); edgeWarnEl.classList.add('show'); showToast('进入深空外围 · 星流减速，可点「返航」'); }
   } else {
     if(dh<SOFT_LIMIT-8) edgeWarned=false;
     edgeWarnEl.classList.remove('show');
@@ -1364,15 +1496,17 @@ function animate(){
   const stDist=shipPos.distanceTo(STATION_POS);
   document.getElementById('dst').textContent=String(Math.round(stDist)).padStart(2,'0');
   document.getElementById('barfill').style.width=Math.round(energy*100)+'%';
-  dockBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && returnTimer<=0 && stDist<12.5);
-  returnBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && returnTimer<=0 && stDist>=26);
+  drawRadar();
+  audioSetEngine(.012+Math.min(1,speed/21)*.045+(boosting?.018:0));
+  dockBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && returnTimer<=0 && !navActive && stDist<12.5);
+  returnBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && returnTimer<=0 && !navActive && stDist>=26);
 }
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth,innerHeight);
 });
 document.getElementById('perfBtn').addEventListener('click',()=>{
-  applyPerf(!perfLow);
+  audioInit(); sfx.click(); applyPerf(!perfLow);
   showToast(perfLow?'省电画质 · 1.0x 分辨率':'高画质 · 最高 1.5x 分辨率');
 });
 document.getElementById('glRetryBtn').addEventListener('click',()=>{
