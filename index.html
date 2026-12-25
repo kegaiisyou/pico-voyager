@@ -36,7 +36,16 @@
   #brand .t{ font-size:12px; font-weight:800; letter-spacing:.7px; white-space:nowrap; }
   #brand .t b{ color:var(--accent); }
   #brand .s{ font-size:9px; color:var(--glow); letter-spacing:.6px; margin-top:2px; white-space:nowrap; }
-  #tools{ display:flex; gap:6px; pointer-events:auto; flex-shrink:0; }
+  #tools{ display:flex; gap:2px; pointer-events:auto; flex-shrink:0; position:relative; z-index:7; }
+  /* 命中盒真实 44×44（移动端最小可点区域），视觉框由 ::after 内缩绘制，保持紧凑 */
+  #tools .btn{ position:relative; isolation:isolate; appearance:none; border:0; background:transparent;
+               box-shadow:none; min-width:44px; min-height:44px; padding:0;
+               display:inline-flex; align-items:center; justify-content:center; }
+  #tools .btn::after{ content:''; position:absolute; z-index:-1; pointer-events:none;
+                      left:2px; right:2px; top:8px; bottom:8px; border:3px solid var(--line);
+                      background:var(--panel); box-shadow:3px 3px 0 var(--shadow); }
+  #tools .btn.on::after{ background:var(--glow); }
+  #tools .btn:active::after{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--shadow); }
 
   /* 镜头焦点与调试开关收进「规格」弹窗，主画面不出现切视角按钮 */
   #focus{ display:flex; gap:6px; flex-wrap:wrap; max-width:none; }
@@ -244,11 +253,12 @@
   @media (max-width:600px){
     #brand{ padding:6px 8px; } #brand .t{ font-size:10px; letter-spacing:.2px; }
     #brand .s{ font-size:8px; }
-    #tools{ gap:4px; flex-wrap:wrap; justify-content:flex-end; max-width:180px; }
-    .btn{ padding:5px 6px; font-size:9px; }
+    #tools{ gap:0; flex-wrap:wrap; justify-content:flex-end; max-width:150px; }
+    .btn{ padding:5px 8px; font-size:9px; }
     .chip{ padding:6px 7px; font-size:9px; }
-    #vitals,#wallet{ top:calc(env(safe-area-inset-top) + 62px); }
-    #caption{ top:calc(env(safe-area-inset-top) + 130px); max-width:196px; }
+    #vitals,#wallet{ top:calc(env(safe-area-inset-top) + 106px); }
+    #caption{ top:calc(env(safe-area-inset-top) + 174px); max-width:196px; }
+    #toast{ top:calc(env(safe-area-inset-top) + 198px); }
   }
   @media (min-width:760px){
     #stick{ left:26px; bottom:28px; } #boost{ right:28px; bottom:40px; }
@@ -1897,6 +1907,15 @@ const enemyMeshes=ENEMY_PARTS.map(d=>{
   const m=new THREE.InstancedMesh(UNIT,celMaterial(d.c,d.e?{emissive:d.e,spec:false,rim:false}:{}),ENEMY_MAX);
   m.frustumCulled=false; combatRoot.add(m); return m;
 });
+// 受击 80ms 闪白：用 instanceColor 反相补偿各部件基色，不新增材质/批次
+const FLASH_WHITE=new THREE.Color(1,1,1), FLASH_GAIN=1.3;
+const FLASH_COLORS=ENEMY_PARTS.map(d=>{
+  const c=new THREE.Color(d.c);
+  return new THREE.Color(FLASH_GAIN/c.r, FLASH_GAIN/c.g, FLASH_GAIN/c.b);
+});
+for(let i=0;i<ENEMY_MAX;i++)
+  for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(i,FLASH_WHITE);
+enemyMeshes.forEach(m=>m.instanceColor.needsUpdate=true);
 const enemyOutline=new THREE.InstancedMesh(UNIT,outlineMats.major,ENEMY_MAX);
 enemyOutline.frustumCulled=false; combatRoot.add(enemyOutline);
 const bulletMesh=new THREE.InstancedMesh(UNIT,celMaterial(P.glow,{emissive:P.glow,spec:false,rim:false}),BULLET_MAX);
@@ -1932,7 +1951,8 @@ const lockRing=new THREE.Mesh(new THREE.RingGeometry(1.55,1.78,4),
 lockRing.visible=false; combatRoot.add(lockRing);
 
 const enemies=Array.from({length:ENEMY_MAX},()=>({
-  alive:false,pos:new THREE.Vector3(),hp:30,maxHp:30,speed:7,orbit:0,fireCd:0,stun:0,phase:0,yaw:0
+  alive:false,pos:new THREE.Vector3(),hp:30,maxHp:30,speed:7,orbit:0,fireCd:0,stun:0,phase:0,yaw:0,
+  flash:0,flashOn:false
 }));
 const bullets=Array.from({length:BULLET_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),target:-1,life:0
@@ -2007,7 +2027,11 @@ function hideAllCombat(){
   for(let i=0;i<EBULLET_MAX;i++) ebulletMesh.setMatrixAt(i,zeroMatrix());
   for(const m of oreMeshes) for(let i=0;i<ORE_POOL;i++) m.setMatrixAt(i,zeroMatrix());
   for(let i=0;i<DEBRIS_MAX;i++) debrisMesh.setMatrixAt(i,zeroMatrix());
-  enemyMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);
+  for(let i=0;i<ENEMY_MAX;i++){
+    enemies[i].flash=0; enemies[i].flashOn=false;
+    for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(i,FLASH_WHITE);
+  }
+  enemyMeshes.forEach(m=>{ m.instanceMatrix.needsUpdate=true; m.instanceColor.needsUpdate=true; });
   enemyOutline.instanceMatrix.needsUpdate=true;
   hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
   bulletMesh.instanceMatrix.needsUpdate=true; ebulletMesh.instanceMatrix.needsUpdate=true;
@@ -2109,12 +2133,15 @@ function updateCombat(dt,t){
   if(spawnQueue>0){
     spawnCd-=dt;
     if(spawnCd<=0){
-      const e=enemies.find(x=>!x.alive);
+      const idx=enemies.findIndex(x=>!x.alive), e=enemies[idx];
       if(e){
         const a=camYaw+Math.PI+(Math.random()-.5)*2.2, r=32+Math.random()*10;
         e.alive=true; e.pos.set(shipPos.x+Math.sin(a)*r,shipPos.y+(Math.random()-.5)*6,shipPos.z+Math.cos(a)*r);
         e.hp=e.maxHp=26+wave*5; e.speed=6.5+Math.min(3,wave*.45);
         e.fireCd=1.6+Math.random()*1.2; e.stun=0; e.phase=Math.random()*6.28; e.orbit=Math.random()<.5?1:-1;
+        e.flash=0; e.flashOn=false;
+        for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(idx,FLASH_WHITE);
+        enemyMeshes.forEach(m=>m.instanceColor.needsUpdate=true);
       }
       spawnQueue--; spawnCd=.36;
     }
@@ -2141,11 +2168,18 @@ function updateCombat(dt,t){
     }
   }
   // 敌机螺旋逼近，环绕后侧掠开火 + 头顶血条
+  let enemyColorDirty=false;
   for(let i=0;i<ENEMY_MAX;i++){
     const e=enemies[i];
     if(!e.alive){
       zeroMatrix(); hpBgMesh.setMatrixAt(i,_m4); hpFillMesh.setMatrixAt(i,_m4);
       continue;
+    }
+    if(e.flash>0) e.flash=Math.max(0,e.flash-dt);
+    const flashOn=e.flash>0;
+    if(flashOn!==e.flashOn){
+      e.flashOn=flashOn; enemyColorDirty=true;
+      for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(i,flashOn?FLASH_COLORS[p]:FLASH_WHITE);
     }
     if(e.stun>0) e.stun-=dt;
     else{
@@ -2164,7 +2198,7 @@ function updateCombat(dt,t){
       }
       if(d<2.8){
         hurtPlayer(9);
-        e.hp-=24; if(e.hp<=0) killEnemy(i);
+        e.hp-=24; e.flash=.08; if(e.hp<=0) killEnemy(i);
       }
     }
     if(e.alive){
@@ -2207,7 +2241,7 @@ function updateCombat(dt,t){
     for(let k=0;k<ENEMY_MAX;k++){
       const e=enemies[k]; if(!e.alive) continue;
       if(b.pos.distanceToSquared(e.pos)<1.9){
-        e.hp-=BULLET_DMG; hit=true;
+        e.hp-=BULLET_DMG; e.flash=.08; hit=true;
         if(e.hp<=0) killEnemy(k);
         break;
       }
@@ -2279,7 +2313,7 @@ function updateCombat(dt,t){
     for(let i=oreCounts[k];i<ORE_POOL;i++) oreMeshes[k].setMatrixAt(i,zeroMatrix());
     oreMeshes[k].instanceMatrix.needsUpdate=true;
   }
-  enemyMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);
+  enemyMeshes.forEach(m=>{ m.instanceMatrix.needsUpdate=true; if(enemyColorDirty) m.instanceColor.needsUpdate=true; });
   enemyOutline.instanceMatrix.needsUpdate=true;
   hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
   bulletMesh.instanceMatrix.needsUpdate=true; ebulletMesh.instanceMatrix.needsUpdate=true;
