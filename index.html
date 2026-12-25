@@ -8,6 +8,7 @@
   :root{
     --ink:#fff8ee; --muted:#c2c9e8; --line:#12142b; --panel:#1c2458;
     --panel2:#273178; --accent:#ff7b3d; --glow:#3ce6f5; --shadow:#0c0e22;
+    --hp:#ff4a5e; --hp-lo:#ff9a3d; --coin:#ffd45e; --mat:#7cf0d0;
   }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body{ margin:0; width:100%; height:100%; overflow:hidden; background:#1a2256; }
@@ -37,15 +38,16 @@
   #brand .s{ font-size:9px; color:var(--glow); letter-spacing:.6px; margin-top:2px; white-space:nowrap; }
   #tools{ display:flex; gap:6px; pointer-events:auto; flex-shrink:0; }
 
-  #focus{ position:fixed; z-index:6; top:calc(env(safe-area-inset-top) + 64px); left:10px;
-          display:flex; gap:5px; flex-wrap:nowrap; overflow-x:auto; max-width:calc(100% - 20px);
-          padding-bottom:5px; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
-  #focus::-webkit-scrollbar{ display:none; }
+  /* 镜头焦点与调试开关收进「规格」弹窗，主画面不出现切视角按钮 */
+  #focus{ display:flex; gap:6px; flex-wrap:wrap; max-width:none; }
   #focus .chip{ flex:0 0 auto; }
-  #caption{ position:fixed; z-index:5; left:10px; top:calc(env(safe-area-inset-top) + 106px);
-            padding:8px 10px; max-width:228px; font-size:10px; line-height:1.6; color:var(--muted); }
+  .debugTitle{ margin:12px 0 6px; font-size:10px; color:var(--glow); letter-spacing:1px;
+               border-bottom:2px solid var(--line); padding-bottom:4px; }
+  #caption{ position:fixed; z-index:5; left:10px; top:calc(env(safe-area-inset-top) + 62px);
+            padding:8px 10px; max-width:212px; font-size:10px; line-height:1.6; color:var(--muted); }
   #caption b{ display:block; color:var(--ink); font-size:11px; letter-spacing:.6px; margin-bottom:2px; }
   #caption span{ color:var(--glow); }
+  #caption.hide{ display:none; }
 
   #status{ position:fixed; z-index:5; left:50%; transform:translateX(-50%);
            bottom:calc(env(safe-area-inset-bottom) + 10px); padding:6px 12px;
@@ -92,7 +94,7 @@
              box-shadow:inset 0 0 0 6px var(--glow), inset 0 0 64px rgba(60,230,245,.26);
              transition:opacity .3s; }
   #edgeWarn.show{ opacity:1; }
-  #toast{ position:fixed; z-index:8; left:50%; top:calc(env(safe-area-inset-top) + 218px);
+  #toast{ position:fixed; z-index:8; left:50%; top:calc(env(safe-area-inset-top) + 138px);
           transform:translateX(-50%) translateY(-8px); opacity:0; pointer-events:none;
           background:var(--glow); color:#12142b; border:3px solid var(--line);
           box-shadow:4px 4px 0 var(--shadow); padding:8px 14px; font-size:11px;
@@ -164,14 +166,53 @@
   #speedlines i:nth-child(7){ left:26%; top:8%;  transform:rotate(72deg); height:34px; }
   #speedlines i:nth-child(8){ right:28%;top:10%; transform:rotate(-72deg); height:34px; }
 
-  /* 警报态战斗 HUD：与赛璐璐硬边令牌一致 */
-  #combatHud{ position:fixed; z-index:6; right:10px; top:calc(env(safe-area-inset-top) + 148px);
-              padding:7px 10px; min-width:128px; display:none; font-size:10px; letter-spacing:.5px; }
-  #combatHud.show{ display:block; }
-  #combatHud .row{ display:flex; align-items:center; gap:8px; }
-  #combatHud b{ color:var(--glow); font-size:12px; }
-  #hullBar{ width:96px; height:7px; border:2px solid var(--line); background:#0d112c; margin:4px 0; }
-  #hullFill{ height:100%; width:100%; background:var(--accent); }
+  /* === 战斗 HUD：四角布局，中心 60% 净空 === */
+  #vitals,#wallet{ position:fixed; z-index:6; top:calc(env(safe-area-inset-top) + 62px);
+                   padding:6px 8px; font-size:10px; letter-spacing:.4px; pointer-events:none; }
+  #vitals{ left:10px; min-width:154px; }
+  #wallet{ right:10px; min-width:112px; text-align:right; }
+  #vitals .topRow{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #vitals .lbl{ color:var(--muted); font-size:9px; }
+  #waveBadge{ display:none; background:var(--hp); color:#1a0e08; border:2px solid var(--line);
+              padding:1px 5px; font-size:9px; font-weight:800; letter-spacing:.6px; }
+  #vitals.alert #waveBadge{ display:inline-block; }
+  #hpNum{ font-size:12px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; }
+  #hpBar{ width:100%; height:11px; border:2px solid var(--line); background:#0d112c;
+          margin-top:4px; position:relative; overflow:hidden; }
+  #hpFill{ height:100%; width:100%; background:var(--hp); transform-origin:left center;
+           transition:transform .12s cubic-bezier(.22,1,.36,1), background-color .12s; }
+  #hpFill.low{ background:var(--hp-lo); }
+  #hpBar::after{ content:""; position:absolute; inset:0; pointer-events:none;
+                 background:repeating-linear-gradient(90deg,transparent 0 18px,rgba(18,20,43,.45) 18px 20px); }
+  #wallet .cr{ font-size:14px; font-weight:800; color:var(--coin);
+               font-variant-numeric:tabular-nums; line-height:1.2; }
+  #wallet .cr small{ font-size:9px; opacity:.85; }
+  #wallet .mats{ margin-top:3px; font-size:9px; color:var(--muted);
+                 font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #wallet .mats i{ font-style:normal; color:var(--mat); }
+  #wallet .mats em{ font-style:normal; color:var(--coin); }
+  #wallet .mats b{ font-style:normal; color:var(--glow); }
+  #lootFeed{ position:fixed; z-index:7; left:50%; transform:translateX(-50%);
+             bottom:calc(env(safe-area-inset-bottom) + 168px); display:none; align-items:center; gap:6px;
+             padding:5px 10px; background:var(--panel); border:3px solid var(--line);
+             box-shadow:3px 3px 0 var(--shadow); font-size:10px; font-weight:800;
+             letter-spacing:.4px; white-space:nowrap; pointer-events:none; }
+  #lootFeed.show{ display:flex; }
+  #lootFeed .gem{ width:10px; height:10px; border:2px solid var(--line); background:var(--coin); }
+  #lootFeed .gem.core{ background:var(--mat); } #lootFeed .gem.dust{ background:var(--glow); }
+  #lootFeed b{ color:var(--coin); font-variant-numeric:tabular-nums; }
+  #floatLayer{ position:fixed; z-index:7; inset:0; pointer-events:none; overflow:hidden; }
+  .floatTxt{ position:absolute; transform:translate(-50%,-50%); font-size:11px; font-weight:800;
+             letter-spacing:.5px; color:var(--coin); -webkit-text-stroke:1px var(--line);
+             text-shadow:2px 2px 0 var(--shadow); white-space:nowrap;
+             animation:floatUp .48s cubic-bezier(.22,1,.36,1) forwards; }
+  .floatTxt.core{ color:var(--mat); } .floatTxt.dust{ color:var(--glow); }
+  .floatTxt.dmg{ color:var(--hp); font-size:13px; }
+  @keyframes floatUp{ from{ opacity:1; transform:translate(-50%,-50%); }
+                      to{ opacity:0; transform:translate(-50%,calc(-50% - 24px)); } }
+  #hitFlash{ position:fixed; z-index:4; inset:0; pointer-events:none; opacity:0;
+             background:rgba(255,74,94,.28); transition:opacity .12s; }
+  #hitFlash.on{ opacity:1; }
   #skillBtn{ position:fixed; z-index:6; right:calc(env(safe-area-inset-right) + 12px);
              bottom:calc(env(safe-area-inset-bottom) + 162px); width:88px; padding:8px 6px;
              border:3px solid var(--line); background:var(--glow); color:#12142b;
@@ -179,17 +220,10 @@
              box-shadow:4px 4px 0 var(--shadow); display:none; cursor:pointer; touch-action:none; }
   #skillBtn.show{ display:block; }
   #skillBtn.cd{ background:var(--panel); color:var(--muted); }
-  #upgrade{ position:fixed; z-index:12; inset:0; background:rgba(10,13,36,.78); display:none;
-            align-items:center; justify-content:center; padding:14px; }
-  #upgrade.show{ display:flex; }
-  #upgrade .box{ width:100%; max-width:380px; padding:14px; }
-  #upgrade h3{ margin:0 0 4px; font-size:14px; letter-spacing:.8px; }
-  #upgrade p{ margin:0 0 10px; font-size:10px; color:var(--glow); }
-  #upgChoices{ display:flex; flex-direction:column; gap:8px; }
-  .upgCard{ appearance:none; text-align:left; border:3px solid var(--line); background:var(--panel2);
-            color:var(--ink); font:inherit; padding:9px 12px; cursor:pointer; box-shadow:3px 3px 0 var(--shadow); }
-  .upgCard b{ display:block; font-size:12px; color:var(--glow); }
-  .upgCard span{ display:block; font-size:10px; color:var(--muted); margin-top:2px; }
+  @media (prefers-reduced-motion: reduce){
+    .floatTxt{ animation-duration:.01ms!important; }
+    #hitFlash{ transition-duration:.01ms!important; }
+  }
 
   #sheet{ position:fixed; z-index:10; inset:0; background:rgba(10,13,36,.78); display:none;
           align-items:center; justify-content:center; padding:14px; }
@@ -213,10 +247,8 @@
     #tools{ gap:4px; flex-wrap:wrap; justify-content:flex-end; max-width:180px; }
     .btn{ padding:5px 6px; font-size:9px; }
     .chip{ padding:6px 7px; font-size:9px; }
-    #focus{ top:calc(env(safe-area-inset-top) + 92px); }
-    #caption{ top:calc(env(safe-area-inset-top) + 134px); max-width:196px; }
-    #combatHud{ top:calc(env(safe-area-inset-top) + 134px); }
-    #toast{ top:calc(env(safe-area-inset-top) + 244px); }
+    #vitals,#wallet{ top:calc(env(safe-area-inset-top) + 62px); }
+    #caption{ top:calc(env(safe-area-inset-top) + 130px); max-width:196px; }
   }
   @media (min-width:760px){
     #stick{ left:26px; bottom:28px; } #boost{ right:28px; bottom:40px; }
@@ -240,18 +272,13 @@
   </div>
 </div>
 
-<div id="focus">
-  <button class="chip on" data-f="ship">飞船</button>
-  <button class="chip" data-f="station">空间站</button>
-  <button class="chip" data-f="pad">停机坪</button>
-  <button class="chip" data-f="planet">星球</button>
-  <button class="chip" data-f="mega">行星工程</button>
-  <button class="chip" data-f="warship">战舰</button>
-  <button class="chip" data-f="giant">巨行星</button>
-  <button class="chip" data-f="lava">熔岩星</button>
-  <button class="chip" data-f="crew">船员</button>
-  <button class="chip fx" id="tuneBtn">描边 粗</button>
-  <button class="chip on" id="scaleBtn">比例 巨物</button>
+<div id="vitals" class="panel">
+  <div class="topRow"><span class="lbl">船体 HULL</span><span id="waveBadge">警报 W1</span><b id="hpNum">100/100</b></div>
+  <div id="hpBar"><div id="hpFill"></div></div>
+</div>
+<div id="wallet" class="panel">
+  <div class="cr"><small>CR</small> <span id="creditTxt">0</span></div>
+  <div class="mats">合金 <b id="cntAlloy">0</b> · 晶核 <i id="cntCore">0</i> · 星尘 <em id="cntDust">0</em></div>
 </div>
 
 <div id="caption" class="panel">
@@ -280,18 +307,10 @@
   <div class="stat"><i>能量<div id="bar"><div id="barfill"></div></div></i></div>
 </div>
 
-<div id="combatHud" class="panel">
-  <div class="row"><span>警报波次</span><b id="waveTxt">W1</b></div>
-  <div class="row"><span>船体</span><b id="hullTxt">100</b></div>
-  <div id="hullBar"><div id="hullFill"></div></div>
-  <div class="row"><span>矿石</span><b id="oreTxt">0</b></div>
-</div>
+<div id="hitFlash"></div>
+<div id="floatLayer"></div>
+<div id="lootFeed"><span class="gem" id="lootGem"></span><span id="lootName">合金碎片</span><b id="lootVal">+8 CR</b></div>
 <button id="skillBtn">齐射</button>
-<div id="upgrade"><div class="box panel">
-  <h3>波次清空 · 选择一项升级</h3>
-  <p>自动火控已强化，准备迎接下一波</p>
-  <div id="upgChoices"></div>
-</div></div>
 
 <div id="sheet">
   <div class="card panel">
@@ -326,11 +345,25 @@
       <li>靠近「灯塔」空间站时右下出现 <code>停靠</code>：自动对接停机坪、补满能量，船员加速挥手迎接；飞离星港后右下切换为 <code>返航</code>，一键自动导航回港</li>
       <li>航行区半径 <code>135</code>，覆盖全部天体与战舰；进入 <code>105</code> 外围后星流柔和减速并亮起青色边界提示，推摇杆可随时打断返航</li>
       <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
-      <li>顶部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格</li>
-      <li><b>比例预设（英雄 / 分层巨物）</b>：只改 Group 缩放与坐标、镜头参数、碰撞半径与描边系数，<b>不重建几何、不增加绘制批次与内存</b>。巨物预设中飞船 1.36×、船员约为飞船 1/6、苍蓝 Ⅳ 放大 2.65× 推远压顶、「灯塔」空间站 2.35× 并配低角度仰视镜头；航行区 145 / 185，省电档自动回退英雄比例，顶部「比例 巨物/英雄」可实时切换</li>
+      <li>本弹窗底部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格；镜头焦点与比例预设也收纳于此，主画面不出现切视角按钮</li>
+      <li><b>比例预设（英雄 / 分层巨物）</b>：只改 Group 缩放与坐标、镜头参数、碰撞半径与描边系数，<b>不重建几何、不增加绘制批次与内存</b>。巨物预设中飞船 1.36×、船员约为飞船 1/6、苍蓝 Ⅳ 放大 2.65× 推远压顶、「灯塔」空间站 2.35× 并配低角度仰视镜头；航行区 145 / 185，省电档自动回退英雄比例，弹窗内「比例 巨物/英雄」可实时切换</li>
       <li><b>星域航图与星门跃迁</b>：顶部 <code>星图</code> 打开全屏节点航图，选择「赫利俄斯星系」后 0.8s 白闪跃迁；两个星域整组显隐、坐标归零，内存只驻留当前星域。赫利俄斯星系含恒星「赫利俄斯 A」（硬边条纹日面 + 双层日冕 + 八道光芒）、三颗公转行星（熔炉 b / 蔚蓝 c / 环带 d，各自轨道线与倾角）、星门 Ω-01、采矿前哨与小行星带；靠近星门可一键跃迁回灯塔星区，也可用 <code>?sector=helios</code> 直达</li>
-      <li><b>警报态战斗（同图触发，不切地图）</b>：进入赫利俄斯警报星系自动开战；灯塔星区飞近「阿卡迪亚」战舰 <code>26</code> 单位内或点顶部 <code>警报</code> 手动开启。射程 <code>26</code> 内自动锁定最近敌机开火、无需准星；右下「齐射」8 秒冷却，矿石自动吸取，波次清空三选一升级，船体归零紧急修复并脱离交战</li>
+      <li><b>警报态战斗 · RPG 掉落循环</b>：进入赫利俄斯警报星系自动开战；灯塔星区飞近「阿卡迪亚」战舰 <code>26</code> 单位内或点顶部 <code>警报</code> 手动开启。射程 <code>26</code> 内自动锁定最近敌机开火、无需准星；右下「齐射」8 秒冷却；敌机头顶血条实时显示，击毁触发爆破碎片与冲击环并爆出 <b>合金碎片 / 能量晶核 / 星尘矿</b>，靠近自动吸取换成 <code>CR</code> 信用点（本地保存）；波次清空自动续波，船体归零紧急修复并脱离交战</li>
     </ul>
+    <div class="debugTitle">镜头焦点 · 调试选项</div>
+    <div id="focus">
+      <button class="chip on" data-f="ship">飞船</button>
+      <button class="chip" data-f="station">空间站</button>
+      <button class="chip" data-f="pad">停机坪</button>
+      <button class="chip" data-f="planet">星球</button>
+      <button class="chip" data-f="mega">行星工程</button>
+      <button class="chip" data-f="warship">战舰</button>
+      <button class="chip" data-f="giant">巨行星</button>
+      <button class="chip" data-f="lava">熔岩星</button>
+      <button class="chip" data-f="crew">船员</button>
+      <button class="chip fx" id="tuneBtn">描边 粗</button>
+      <button class="chip on" id="scaleBtn">比例 巨物</button>
+    </div>
     <button class="btn close" id="closeBtn">返回航行</button>
   </div>
 </div>
@@ -1870,8 +1903,30 @@ const bulletMesh=new THREE.InstancedMesh(UNIT,celMaterial(P.glow,{emissive:P.glo
 bulletMesh.frustumCulled=false; combatRoot.add(bulletMesh);
 const ebulletMesh=new THREE.InstancedMesh(UNIT,celMaterial(0xff4a5e,{emissive:0xff4a5e,spec:false,rim:false}),EBULLET_MAX);
 ebulletMesh.frustumCulled=false; combatRoot.add(ebulletMesh);
-const oreMesh=new THREE.InstancedMesh(UNIT,celMaterial(P.warn,{emissive:0xffc83d,emissiveIntensity:.6,spec:false,rim:false}),ORE_MAX);
-oreMesh.frustumCulled=false; combatRoot.add(oreMesh);
+// RPG 掉落材料：权重 / 信用点 / 赛璐璐分色
+const MATS=[
+  {n:'合金碎片',cls:'',     cr:8,  w:62, col:0xffd45e, e:0xffb83d},
+  {n:'能量晶核',cls:'core', cr:25, w:28, col:0x7cf0d0, e:0x4ad8c0},
+  {n:'星尘矿',  cls:'dust', cr:50, w:10, col:0x3ce6f5, e:0x3ce6f5}
+];
+const ORE_POOL=20, DEBRIS_MAX=160, RING_MAX=10, FIRE_CD=.45, BULLET_DMG=16;
+const oreMeshes=MATS.map(m=>{
+  const im=new THREE.InstancedMesh(UNIT,celMaterial(m.col,{emissive:m.e,emissiveIntensity:.65,spec:false,rim:false}),ORE_POOL);
+  im.frustumCulled=false; combatRoot.add(im); return im;
+});
+// 敌机头顶血条：黑底 + 红色前景，两个 InstancedMesh 批次
+const hpBgMesh=new THREE.InstancedMesh(UNIT,celMaterial(0x12142b,{spec:false,rim:false}),ENEMY_MAX);
+hpBgMesh.frustumCulled=false; combatRoot.add(hpBgMesh);
+const hpFillMesh=new THREE.InstancedMesh(UNIT,celMaterial(0xff4a5e,{emissive:0xff4a5e,emissiveIntensity:.4,spec:false,rim:false}),ENEMY_MAX);
+hpFillMesh.frustumCulled=false; combatRoot.add(hpFillMesh);
+// 死亡爆炸碎片与冲击环：全部预分配，运行时零 Mesh 创建
+const debrisMesh=new THREE.InstancedMesh(UNIT,celMaterial(0xffb85a,{emissive:0xff7b3d,emissiveIntensity:.8,spec:false,rim:false}),DEBRIS_MAX);
+debrisMesh.frustumCulled=false; combatRoot.add(debrisMesh);
+const blastRings=Array.from({length:RING_MAX},()=>{
+  const r=new THREE.Mesh(new THREE.RingGeometry(.85,1.15,8),
+    new THREE.MeshBasicMaterial({color:0xffd45e,side:THREE.DoubleSide,transparent:true,opacity:0,depthWrite:false,fog:false}));
+  r.visible=false; combatRoot.add(r); return r;
+});
 const lockRing=new THREE.Mesh(new THREE.RingGeometry(1.55,1.78,4),
   new THREE.MeshBasicMaterial({color:P.glow,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false,fog:false}));
 lockRing.visible=false; combatRoot.add(lockRing);
@@ -1885,92 +1940,140 @@ const bullets=Array.from({length:BULLET_MAX},()=>({
 const ebullets=Array.from({length:EBULLET_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),life:0
 }));
-const ores=Array.from({length:ORE_MAX},()=>({alive:false,pos:new THREE.Vector3(),life:0}));
+const ores=Array.from({length:ORE_MAX},()=>({alive:false,pos:new THREE.Vector3(),vel:new THREE.Vector3(),type:0,life:0}));
+const debris=Array.from({length:DEBRIS_MAX},()=>({
+  alive:false,pos:new THREE.Vector3(),vel:new THREE.Vector3(),rot:0,spin:0,life:0,maxLife:.5,size:.3
+}));
+const ringFx=Array.from({length:RING_MAX},()=>({alive:false,life:0,pos:new THREE.Vector3()}));
 
-let combatActive=false, upgradeOpen=false, combatCooldown=0, wave=0;
-let hull=100, maxHull=100, ore=0, invuln=0, skillCd=0;
+let combatActive=false, combatCooldown=0, wave=0, hitFlashTimer=0, lootFeedTimer=0;
+let hull=100, maxHull=100, invuln=0, skillCd=0;
 let fireCd=0, scanCd=0, lockIdx=-1, spawnQueue=0, spawnCd=0, waveClearCd=0;
-let upg={fire:.45, damage:16, barrels:1};
-const cvPos=new THREE.Vector3(), cvDir=new THREE.Vector3(), cvPerp=new THREE.Vector3();
+let credits=0; try{ credits=Math.max(0,parseInt(localStorage.getItem('pico_voyager_credits')||'0',10)||0); }catch(e){}
+const matCount=[0,0,0];
+const cvPos=new THREE.Vector3(), cvDir=new THREE.Vector3(), cvPerp=new THREE.Vector3(), cvRight=new THREE.Vector3(), cvProj=new THREE.Vector3();
 sfx.shot=()=>tone(880,.05,'square',.022,0,520);
 sfx.blast=()=>tone(220,.2,'sawtooth',.045,0,80);
 sfx.hit=()=>tone(140,.12,'sawtooth',.035,0,70);
+sfx.pick=()=>{ tone(1046,.07,'triangle',.03,0,1568); tone(1568,.06,'square',.015,.05); };
 const alertBtn=document.getElementById('alertBtn');
-const combatHud=document.getElementById('combatHud');
 const skillBtn=document.getElementById('skillBtn');
-const upgradeEl=document.getElementById('upgrade');
+const captionEl=document.getElementById('caption');
+const vitalsEl=document.getElementById('vitals'), hpNumEl=document.getElementById('hpNum');
+const hpFillEl=document.getElementById('hpFill'), waveBadgeEl=document.getElementById('waveBadge');
+const creditTxtEl=document.getElementById('creditTxt');
+const cntEls=[document.getElementById('cntAlloy'),document.getElementById('cntCore'),document.getElementById('cntDust')];
+const floatLayer=document.getElementById('floatLayer'), hitFlashEl=document.getElementById('hitFlash');
+const lootFeedEl=document.getElementById('lootFeed'), lootGemEl=document.getElementById('lootGem');
+const lootNameEl=document.getElementById('lootName'), lootValEl=document.getElementById('lootVal');
+let lastHudKey='';
 
+function floatText(txt,pos,cls){
+  cvProj.copy(pos).project(camera);
+  if(cvProj.z>1) return;
+  const el=document.createElement('div');
+  el.className='floatTxt'+(cls?' '+cls:'');
+  el.textContent=txt;
+  el.style.left=Math.round((cvProj.x*.5+.5)*innerWidth)+'px';
+  el.style.top=Math.round((-cvProj.y*.5+.5)*innerHeight)+'px';
+  floatLayer.appendChild(el);
+  setTimeout(()=>el.remove(),520);
+}
+function showLootFeed(m){
+  lootGemEl.className='gem'+(m.cls?' '+m.cls:'');
+  lootNameEl.textContent=m.n; lootValEl.textContent='+'+m.cr+' CR';
+  lootFeedEl.classList.add('show');
+  clearTimeout(lootFeedTimer); lootFeedTimer=setTimeout(()=>lootFeedEl.classList.remove('show'),1400);
+}
+function syncHUD(){
+  const hp=Math.ceil(hull), pct=Math.max(0,Math.round(hull/maxHull*100));
+  const key=hp+'|'+pct+'|'+wave+'|'+credits+'|'+matCount.join(',');
+  if(key===lastHudKey) return;
+  lastHudKey=key;
+  hpNumEl.textContent=hp+'/'+maxHull;
+  hpFillEl.style.transform='scaleX('+(pct/100)+')';
+  hpFillEl.classList.toggle('low',pct<35);
+  waveBadgeEl.textContent='警报 W'+wave;
+  creditTxtEl.textContent=credits.toLocaleString('en-US');
+  for(let i=0;i<3;i++) cntEls[i].textContent=String(matCount[i]);
+}
 function hideAllCombat(){
   for(let i=0;i<ENEMY_MAX;i++){
     zeroMatrix();
     for(const m of enemyMeshes) m.setMatrixAt(i,_m4);
-    enemyOutline.setMatrixAt(i,_m4);
+    enemyOutline.setMatrixAt(i,_m4); hpBgMesh.setMatrixAt(i,_m4); hpFillMesh.setMatrixAt(i,_m4);
   }
   for(let i=0;i<BULLET_MAX;i++) bulletMesh.setMatrixAt(i,zeroMatrix());
   for(let i=0;i<EBULLET_MAX;i++) ebulletMesh.setMatrixAt(i,zeroMatrix());
-  for(let i=0;i<ORE_MAX;i++) oreMesh.setMatrixAt(i,zeroMatrix());
+  for(const m of oreMeshes) for(let i=0;i<ORE_POOL;i++) m.setMatrixAt(i,zeroMatrix());
+  for(let i=0;i<DEBRIS_MAX;i++) debrisMesh.setMatrixAt(i,zeroMatrix());
   enemyMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);
   enemyOutline.instanceMatrix.needsUpdate=true;
+  hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
   bulletMesh.instanceMatrix.needsUpdate=true; ebulletMesh.instanceMatrix.needsUpdate=true;
-  oreMesh.instanceMatrix.needsUpdate=true;
+  oreMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);
+  debrisMesh.instanceMatrix.needsUpdate=true;
+  blastRings.forEach(r=>r.visible=false);
   lockRing.visible=false;
 }
 function startWave(n){
-  wave=n; combatActive=true; upgradeOpen=false; spawnQueue=Math.min(6+n*2,ENEMY_MAX);
+  wave=n; combatActive=true; spawnQueue=Math.min(6+n*2,ENEMY_MAX);
   spawnCd=0; waveClearCd=0; lockIdx=-1; fireCd=0;
   hull=Math.min(maxHull,Math.max(hull,n===1?maxHull:hull+20));
-  combatHud.classList.add('show'); skillBtn.classList.add('show');
+  skillBtn.classList.add('show'); vitalsEl.classList.add('alert'); captionEl.classList.add('hide');
   alertBtn.classList.add('on'); alertBtn.textContent='警报 中';
-  setFocus('ship');
-  sfx.warn(); showToast('警报星域 · 第 '+wave+' 波来袭，自动火控已接管');
+  setFocus('ship'); syncHUD();
+  sfx.warn(); showToast(n>1?('第 '+wave+' 波来袭 · 继续清剿收集材料'):'警报星域 · 自动火控已接管，击毁敌机拾取材料');
 }
 function endCombat(){
-  combatActive=false; upgradeOpen=false; wave=0; spawnQueue=0; skillCd=0; invuln=0;
+  combatActive=false; wave=0; spawnQueue=0; skillCd=0; invuln=0;
   enemies.forEach(e=>e.alive=false); bullets.forEach(b=>b.alive=false);
   ebullets.forEach(b=>b.alive=false); ores.forEach(o=>o.alive=false);
-  combatHud.classList.remove('show'); skillBtn.classList.remove('show');
-  upgradeEl.classList.remove('show'); alertBtn.classList.remove('on'); alertBtn.textContent='警报';
-  hideAllCombat();
+  debris.forEach(d=>d.alive=false); ringFx.forEach(r=>r.alive=false);
+  skillBtn.classList.remove('show'); vitalsEl.classList.remove('alert');
+  captionEl.classList.remove('hide'); lootFeedEl.classList.remove('show');
+  alertBtn.classList.remove('on'); alertBtn.textContent='警报';
+  hideAllCombat(); syncHUD();
+}
+function spawnDebris(pos){
+  for(let k=0;k<12;k++){
+    const d=debris.find(x=>!x.alive); if(!d) return;
+    d.alive=true; d.pos.copy(pos);
+    d.vel.set((Math.random()-.5)*16, (Math.random()-.2)*12, (Math.random()-.5)*16);
+    d.rot=Math.random()*6.28; d.spin=(Math.random()-.5)*14;
+    d.maxLife=.42+Math.random()*.3; d.life=d.maxLife; d.size=.16+Math.random()*.28;
+  }
+}
+function spawnRing(pos){
+  const r=ringFx.find(x=>!x.alive); if(!r) return;
+  r.alive=true; r.life=.42; r.pos.copy(pos);
 }
 function spawnOre(pos){
-  for(let k=0;k<3;k++){
+  const n=1+((Math.random()*3)|0);
+  for(let k=0;k<n;k++){
     const o=ores.find(x=>!x.alive); if(!o) return;
-    o.alive=true; o.life=14; o.pos.copy(pos);
-    o.pos.x+=(Math.random()-.5)*2.2; o.pos.y+=(Math.random()-.5)*1.6; o.pos.z+=(Math.random()-.5)*2.2;
+    const roll=Math.random()*100;
+    o.type=roll<MATS[0].w?0:(roll<MATS[0].w+MATS[1].w?1:2);
+    o.alive=true; o.life=16; o.pos.copy(pos);
+    o.pos.x+=(Math.random()-.5)*1.6; o.pos.y+=(Math.random()-.5)*1.2; o.pos.z+=(Math.random()-.5)*1.6;
+    o.vel.set((Math.random()-.5)*5,1.6+Math.random()*1.8,(Math.random()-.5)*5);
   }
 }
 function killEnemy(i){
   const e=enemies[i];
-  e.alive=false; spawnOre(e.pos); sfx.hit();
+  e.alive=false; spawnDebris(e.pos); spawnRing(e.pos); spawnOre(e.pos);
+  sfx.blast();
 }
-function showUpgrade(){
-  upgradeOpen=true;
-  const pool=[
-    {k:'fire',t:'射速 +20%',d:'自动火炮冷却缩短'},
-    {k:'damage',t:'火力 +8',d:'每发追踪弹伤害提升'},
-    {k:'barrels',t:'多重弹道',d:'同时发射 +1 发（上限 3）'},
-    {k:'hull',t:'装甲加固',d:'最大船体 +25 并修复'}
-  ].filter(o=>!(o.k==='barrels'&&upg.barrels>=3));
-  for(let i=pool.length-1;i>0;i--){ const j=(Math.random()*(i+1))|0; [pool[i],pool[j]]=[pool[j],pool[i]]; }
-  const box=document.getElementById('upgChoices'); box.textContent='';
-  pool.slice(0,3).forEach(o=>{
-    const b=document.createElement('button'); b.className='upgCard';
-    const t=document.createElement('b'), s=document.createElement('span');
-    t.textContent=o.t; s.textContent=o.d; b.appendChild(t); b.appendChild(s);
-    b.addEventListener('click',()=>{
-      audioInit(); sfx.click();
-      if(o.k==='fire') upg.fire=Math.max(.16,upg.fire*.82);
-      else if(o.k==='damage') upg.damage+=8;
-      else if(o.k==='barrels') upg.barrels++;
-      else { maxHull+=25; hull=Math.min(maxHull,hull+35); }
-      upgradeEl.classList.remove('show'); startWave(wave+1);
-    });
-    box.appendChild(b);
-  });
-  upgradeEl.classList.add('show');
+function hurtPlayer(dmg){
+  if(invuln>0) return;
+  hull=Math.max(0,hull-dmg); invuln=.6;
+  sfx.hit();
+  hitFlashEl.classList.add('on');
+  clearTimeout(hitFlashTimer); hitFlashTimer=setTimeout(()=>hitFlashEl.classList.remove('on'),120);
+  cvPos.copy(shipPos); cvPos.y+=2.2; floatText('-'+dmg,cvPos,'dmg');
 }
 function fireSalvo(){
-  if(!combatActive||upgradeOpen||skillCd>0) return;
+  if(!combatActive||skillCd>0) return;
   skillCd=8;
   const targets=enemies.map((e,i)=>({e,i})).filter(o=>o.e.alive&&o.e.pos.distanceTo(shipPos)<COMBAT_RANGE+8);
   let count=0;
@@ -1990,7 +2093,7 @@ alertBtn.addEventListener('click',()=>{
   else { combatCooldown=0; startWave(1); }
 });
 skillBtn.addEventListener('pointerdown',e=>{ e.stopPropagation(); audioInit(); fireSalvo(); });
-hideAllCombat();
+hideAllCombat(); syncHUD();
 
 function updateCombat(dt,t){
   if(!combatActive){
@@ -2001,7 +2104,6 @@ function updateCombat(dt,t){
     if(combatCooldown>0) combatCooldown-=dt;
     return;
   }
-  if(upgradeOpen) return;
   if(invuln>0) invuln-=dt;
   if(skillCd>0) skillCd-=dt;
   if(spawnQueue>0){
@@ -2030,18 +2132,21 @@ function updateCombat(dt,t){
   // 自动普攻：进射程即开火，无需准星
   fireCd-=dt;
   if(fireCd<=0&&lockIdx>=0&&enemies[lockIdx].alive){
-    fireCd=upg.fire;
-    for(let b=0;b<upg.barrels;b++){
-      const bl=bullets.find(x=>!x.alive); if(!bl) break;
+    fireCd=FIRE_CD;
+    const bl=bullets.find(x=>!x.alive);
+    if(bl){
       bl.alive=true; bl.pos.copy(shipPos).addScaledVector(fwd,-1.2); bl.target=lockIdx; bl.life=2.4;
       bl.dir.subVectors(enemies[lockIdx].pos,bl.pos).normalize();
-      if(upg.barrels>1) bl.dir.applyAxisAngle(Y_AXIS,(b-(upg.barrels-1)/2)*.16);
+      sfx.shot();
     }
-    sfx.shot();
   }
-  // 敌机螺旋逼近，环绕后侧掠开火
+  // 敌机螺旋逼近，环绕后侧掠开火 + 头顶血条
   for(let i=0;i<ENEMY_MAX;i++){
-    const e=enemies[i]; if(!e.alive) continue;
+    const e=enemies[i];
+    if(!e.alive){
+      zeroMatrix(); hpBgMesh.setMatrixAt(i,_m4); hpFillMesh.setMatrixAt(i,_m4);
+      continue;
+    }
     if(e.stun>0) e.stun-=dt;
     else{
       cvDir.subVectors(shipPos,e.pos); const d=cvDir.length()||1;
@@ -2058,19 +2163,36 @@ function updateCombat(dt,t){
         if(eb){ eb.alive=true; eb.pos.copy(e.pos); eb.life=3.2; eb.dir.subVectors(shipPos,e.pos).normalize(); }
       }
       if(d<2.8){
-        if(invuln<=0){ hull=Math.max(0,hull-9); invuln=.7; sfx.warn(); }
+        hurtPlayer(9);
         e.hp-=24; if(e.hp<=0) killEnemy(i);
       }
     }
-    _q.setFromAxisAngle(Y_AXIS,e.yaw);
-    for(let p=0;p<ENEMY_PARTS.length;p++){
-      const part=ENEMY_PARTS[p];
-      _v.set(part.p[0],part.p[1],part.p[2]).applyQuaternion(_q).add(e.pos);
-      _m4.compose(_v,_q,_s.set(part.s[0],part.s[1],part.s[2]));
-      enemyMeshes[p].setMatrixAt(i,_m4);
+    if(e.alive){
+      _q.setFromAxisAngle(Y_AXIS,e.yaw);
+      for(let p=0;p<ENEMY_PARTS.length;p++){
+        const part=ENEMY_PARTS[p];
+        _v.set(part.p[0],part.p[1],part.p[2]).applyQuaternion(_q).add(e.pos);
+        _m4.compose(_v,_q,_s.set(part.s[0],part.s[1],part.s[2]));
+        enemyMeshes[p].setMatrixAt(i,_m4);
+      }
+      _m4.compose(e.pos,_q,_s.set(1.0,.52,2.15));
+      enemyOutline.setMatrixAt(i,_m4);
+      // 血条始终面向相机，背景 1.9×0.22，前景按 hp 比例左对齐
+      _q.copy(camera.quaternion);
+      cvRight.set(1,0,0).applyQuaternion(_q);
+      cvDir.set(0,0,1).applyQuaternion(_q);
+      cvPos.copy(e.pos); cvPos.y+=1.65; cvPos.addScaledVector(cvDir,.06);
+      _m4.compose(cvPos,_q,_s.set(1.9,.22,.05)); hpBgMesh.setMatrixAt(i,_m4);
+      const ratio=Math.max(0,e.hp/e.maxHp), w=1.8*ratio;
+      if(w>.01){
+        cvPos.addScaledVector(cvRight,-(1.8-w)*.5).addScaledVector(cvDir,.03);
+        _m4.compose(cvPos,_q,_s.set(w,.14,.05)); hpFillMesh.setMatrixAt(i,_m4);
+      } else hpFillMesh.setMatrixAt(i,zeroMatrix());
+    } else {
+      zeroMatrix();
+      for(const m of enemyMeshes) m.setMatrixAt(i,_m4);
+      enemyOutline.setMatrixAt(i,_m4); hpBgMesh.setMatrixAt(i,_m4); hpFillMesh.setMatrixAt(i,_m4);
     }
-    _m4.compose(e.pos,_q,_s.set(1.0,.52,2.15));
-    enemyOutline.setMatrixAt(i,_m4);
   }
   // 友方追踪弹
   for(let i=0;i<BULLET_MAX;i++){
@@ -2085,7 +2207,7 @@ function updateCombat(dt,t){
     for(let k=0;k<ENEMY_MAX;k++){
       const e=enemies[k]; if(!e.alive) continue;
       if(b.pos.distanceToSquared(e.pos)<1.9){
-        e.hp-=upg.damage; hit=true;
+        e.hp-=BULLET_DMG; hit=true;
         if(e.hp<=0) killEnemy(k);
         break;
       }
@@ -2101,28 +2223,67 @@ function updateCombat(dt,t){
     const b=ebullets[i]; if(!b.alive){ ebulletMesh.setMatrixAt(i,zeroMatrix()); continue; }
     b.life-=dt; b.pos.addScaledVector(b.dir,13*dt);
     const hit=b.pos.distanceToSquared(shipPos)<2.6;
-    if(hit&&invuln<=0){ hull=Math.max(0,hull-6); invuln=.45; sfx.warn(); }
+    if(hit) hurtPlayer(6);
     if(hit||b.life<=0){ b.alive=false; ebulletMesh.setMatrixAt(i,zeroMatrix()); }
     else{
       _q.setFromUnitVectors(Z_AXIS,b.dir);
       _m4.compose(b.pos,_q,_s.set(.28,.28,.7)); ebulletMesh.setMatrixAt(i,_m4);
     }
   }
-  // 矿石掉落：靠近自动吸取
+  // 死亡爆破碎片
+  for(let i=0;i<DEBRIS_MAX;i++){
+    const d=debris[i]; if(!d.alive){ debrisMesh.setMatrixAt(i,zeroMatrix()); continue; }
+    d.life-=dt;
+    if(d.life<=0){ d.alive=false; debrisMesh.setMatrixAt(i,zeroMatrix()); continue; }
+    d.vel.multiplyScalar(Math.max(0,1-dt*2.4)); d.vel.y-=8*dt;
+    d.pos.addScaledVector(d.vel,dt); d.rot+=d.spin*dt;
+    const s=d.size*(d.life/d.maxLife);
+    _m4.compose(d.pos,_q.setFromAxisAngle(Y_AXIS,d.rot),_s.set(s,s,s));
+    debrisMesh.setMatrixAt(i,_m4);
+  }
+  // 死亡冲击环
+  for(let i=0;i<RING_MAX;i++){
+    const f=ringFx[i], r=blastRings[i];
+    if(!f.alive){ r.visible=false; continue; }
+    f.life-=dt;
+    if(f.life<=0){ f.alive=false; r.visible=false; continue; }
+    const k=1-f.life/.42;
+    r.visible=true; r.position.copy(f.pos); r.quaternion.copy(camera.quaternion);
+    r.scale.setScalar(.4+k*3.4); r.material.opacity=(1-k)*.9;
+  }
+  // 材料掉落：弹出悬停，靠近自动吸取换信用点
+  const oreCounts=[0,0,0];
   for(let i=0;i<ORE_MAX;i++){
-    const o=ores[i]; if(!o.alive){ oreMesh.setMatrixAt(i,zeroMatrix()); continue; }
+    const o=ores[i]; if(!o.alive) continue;
     o.life-=dt;
+    if(o.vel.lengthSq()>.01){ o.pos.addScaledVector(o.vel,dt); o.vel.multiplyScalar(Math.max(0,1-dt*3)); }
     cvDir.subVectors(shipPos,o.pos); const d=cvDir.length();
-    if(d<5.5){ o.pos.addScaledVector(cvDir,Math.min(1,dt*(3+(5.5-d)))); }
-    if(d<1.8){ o.alive=false; ore++; oreMesh.setMatrixAt(i,zeroMatrix()); continue; }
-    if(o.life<=0){ o.alive=false; oreMesh.setMatrixAt(i,zeroMatrix()); continue; }
-    _m4.compose(o.pos,_q.setFromAxisAngle(Y_AXIS,t*2+i),_s.set(.36,.36,.36));
-    oreMesh.setMatrixAt(i,_m4);
+    if(d<7.5) o.pos.addScaledVector(cvDir,Math.min(1,dt*(4+(7.5-d)*.8)));
+    if(d<1.9){
+      o.alive=false;
+      const m=MATS[o.type];
+      credits+=m.cr; matCount[o.type]++;
+      try{ localStorage.setItem('pico_voyager_credits',String(credits)); }catch(e){}
+      floatText('+'+m.cr+' CR',o.pos,m.cls); showLootFeed(m); sfx.pick();
+      continue;
+    }
+    if(o.life<=0){ o.alive=false; continue; }
+    const idx=oreCounts[o.type]++;
+    if(idx<ORE_POOL){
+      const sz=o.type===0?.34:(o.type===1?.42:.38);
+      _m4.compose(o.pos,_q.setFromAxisAngle(Y_AXIS,t*2+i),_s.set(sz,sz*1.4,sz));
+      oreMeshes[o.type].setMatrixAt(idx,_m4);
+    }
+  }
+  for(let k=0;k<3;k++){
+    for(let i=oreCounts[k];i<ORE_POOL;i++) oreMeshes[k].setMatrixAt(i,zeroMatrix());
+    oreMeshes[k].instanceMatrix.needsUpdate=true;
   }
   enemyMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);
   enemyOutline.instanceMatrix.needsUpdate=true;
+  hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
   bulletMesh.instanceMatrix.needsUpdate=true; ebulletMesh.instanceMatrix.needsUpdate=true;
-  oreMesh.instanceMatrix.needsUpdate=true;
+  debrisMesh.instanceMatrix.needsUpdate=true;
   if(lockIdx>=0&&enemies[lockIdx].alive){
     lockRing.visible=true; lockRing.position.copy(enemies[lockIdx].pos);
     lockRing.quaternion.copy(camera.quaternion); lockRing.rotateZ(t*.9);
@@ -2133,15 +2294,13 @@ function updateCombat(dt,t){
     endCombat(); combatCooldown=18; returnTimer=2.2;
     return;
   }
+  // 波次清空自动续波，不再弹出属性加点
   const aliveCount=enemies.reduce((s,e)=>s+(e.alive?1:0),0);
   if(aliveCount===0&&spawnQueue===0){
     waveClearCd+=dt;
-    if(waveClearCd>1.1){ waveClearCd=0; showUpgrade(); }
+    if(waveClearCd>1.4){ waveClearCd=0; startWave(wave+1); }
   }
-  document.getElementById('waveTxt').textContent='W'+wave;
-  document.getElementById('hullTxt').textContent=Math.ceil(hull)+'/'+maxHull;
-  document.getElementById('hullFill').style.width=Math.round(hull/maxHull*100)+'%';
-  document.getElementById('oreTxt').textContent=String(ore);
+  syncHUD();
   skillBtn.textContent=skillCd>0?('齐射 '+Math.ceil(skillCd)+'s'):'齐射';
   skillBtn.classList.toggle('cd',skillCd>0);
 }
