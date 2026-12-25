@@ -99,6 +99,49 @@
           font-weight:800; letter-spacing:.5px; white-space:nowrap;
           transition:opacity .2s,transform .2s; }
   #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  /* 星域航图覆盖层：沿用赛璐璐硬边令牌，零圆角零渐变 */
+  #starMap{ position:fixed; z-index:12; inset:0; background:rgba(10,13,36,.82);
+            display:none; align-items:center; justify-content:center; padding:14px;
+            opacity:0; transition:opacity .18s cubic-bezier(.22,1,.36,1); }
+  #starMap.show{ display:flex; opacity:1; }
+  #starMap .mapCard{ width:100%; max-width:420px; padding:12px; }
+  #starMap .mapHead{ display:flex; align-items:center; gap:8px; padding-bottom:10px;
+                     border-bottom:3px solid var(--line); }
+  #starMap .mapHead b{ font-size:14px; letter-spacing:1px; }
+  #starMap .mapHead em{ font-style:normal; font-size:9px; color:var(--glow); letter-spacing:1px; flex:1; }
+  #starMap .mapHead .btn{ padding:6px 10px; min-height:44px; }
+  #starMap .mapArea{ position:relative; height:220px; margin:12px 0; overflow:hidden;
+                     background:#12183d; border:3px solid var(--line); }
+  #starMap .mapArea svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #starMap .mapArea .gridL{ position:absolute; inset:0; pointer-events:none; opacity:.22; }
+  #starMap .mapNode{ position:absolute; z-index:2; transform:translate(-50%,-50%);
+                     min-width:118px; min-height:60px; padding:7px 10px; text-align:left;
+                     border:3px solid var(--line); background:var(--panel); color:var(--ink);
+                     box-shadow:4px 4px 0 var(--shadow); font:inherit; cursor:pointer; }
+  #starMap .mapNode b{ display:block; font-size:11px; letter-spacing:.4px; }
+  #starMap .mapNode small{ display:block; font-size:9px; color:var(--muted); margin-top:3px; }
+  #starMap .mapNode .dot{ position:absolute; left:-11px; top:50%; width:13px; height:13px;
+                          margin-top:-7px; border:3px solid var(--line); background:var(--glow); }
+  #starMap .mapNode.cur{ background:var(--glow); color:#12142b; }
+  #starMap .mapNode.cur small{ color:#12142b; opacity:.8; }
+  #starMap .mapNode.cur.sel{ border-color:var(--line); }
+  #starMap .mapNode.sel{ border-color:var(--accent); }
+  #starMap .mapNode.danger .dot{ background:var(--accent); }
+  #starMap .mapNode:focus-visible,#starMap .btn:focus-visible{ outline:2px solid var(--glow); outline-offset:2px; }
+  #starMap .mapInfo{ padding:10px; }
+  #starMap .mapInfo .row{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  #starMap .mapInfo .row b{ font-size:13px; }
+  #starMap .mapInfo .row span{ font-size:9px; color:var(--accent); letter-spacing:.6px; }
+  #starMap .mapInfo p{ margin:6px 0; font-size:10px; line-height:1.6; color:var(--muted); }
+  #starMap .mapInfo .meta{ font-size:9px; color:var(--glow); letter-spacing:.4px; margin-bottom:10px; }
+  #starMap #warpBtn{ width:100%; min-height:44px; font-size:12px; font-weight:800; letter-spacing:1px; }
+  #starMap #warpBtn:disabled{ opacity:.45; pointer-events:none; }
+  #warpFlash{ position:fixed; z-index:30; inset:0; background:#fff8ee; opacity:0;
+              pointer-events:none; transition:opacity .18s cubic-bezier(.4,0,1,1); }
+  #warpFlash.on{ opacity:1; }
+  @media (prefers-reduced-motion: reduce){
+    #starMap,#warpFlash{ transition-duration:.01ms!important; }
+  }
   #glLost{ position:fixed; z-index:40; inset:0; background:rgba(26,34,86,.96);
            display:none; align-items:center; justify-content:center; padding:24px;
            text-align:center; font-size:13px; line-height:1.9; color:var(--ink); }
@@ -158,6 +201,7 @@
     <div class="s">赛璐璐风格 · 美术规格验证 DEMO</div>
   </div>
   <div id="tools">
+    <button class="btn" id="mapBtn" aria-label="打开星域航图">星图</button>
     <button class="btn" id="soundBtn" aria-label="音效开关">音效 开</button>
     <button class="btn" id="perfBtn">画质 高</button>
     <button class="btn" id="specBtn">规格</button>
@@ -200,7 +244,7 @@
 </div></div>
 <div id="status" class="panel">
   <div class="stat"><i>速度</i><b id="spd">000</b></div>
-  <div class="stat"><i>距空间站</i><b id="dst">00</b></div>
+  <div class="stat"><i id="dstLabel">距空间站</i><b id="dst">00</b></div>
   <div class="stat"><i>能量<div id="bar"><div id="barfill"></div></div></i></div>
 </div>
 
@@ -239,10 +283,43 @@
       <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
       <li>顶部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格</li>
       <li><b>比例预设（英雄 / 分层巨物）</b>：只改 Group 缩放与坐标、镜头参数、碰撞半径与描边系数，<b>不重建几何、不增加绘制批次与内存</b>。巨物预设中飞船 1.36×、船员约为飞船 1/6、苍蓝 Ⅳ 放大 2.65× 推远压顶、「灯塔」空间站 2.35× 并配低角度仰视镜头；航行区 145 / 185，省电档自动回退英雄比例，顶部「比例 巨物/英雄」可实时切换</li>
+      <li><b>星域航图与星门跃迁</b>：顶部 <code>星图</code> 打开全屏节点航图，选择「赫利俄斯星系」后 0.8s 白闪跃迁；两个星域整组显隐、坐标归零，内存只驻留当前星域。赫利俄斯星系含恒星「赫利俄斯 A」（硬边条纹日面 + 双层日冕 + 八道光芒）、三颗公转行星（熔炉 b / 蔚蓝 c / 环带 d，各自轨道线与倾角）、星门 Ω-01、采矿前哨与小行星带；靠近星门可一键跃迁回灯塔星区，也可用 <code>?sector=helios</code> 直达</li>
     </ul>
     <button class="btn close" id="closeBtn">返回航行</button>
   </div>
 </div>
+
+<div id="starMap" role="dialog" aria-modal="true" aria-label="星域航图">
+  <div class="mapCard panel">
+    <div class="mapHead"><b>星域航图</b><em>SECTOR CHART</em>
+      <button class="btn" id="mapClose" aria-label="关闭星域航图">关闭</button>
+    </div>
+    <div class="mapArea">
+      <svg viewBox="0 0 320 220" preserveAspectRatio="none" aria-hidden="true">
+        <g stroke="#fff8ee" stroke-opacity=".14" stroke-width="1">
+          <line x1="0" y1="55" x2="320" y2="55"/><line x1="0" y1="110" x2="320" y2="110"/>
+          <line x1="0" y1="165" x2="320" y2="165"/><line x1="80" y1="0" x2="80" y2="220"/>
+          <line x1="160" y1="0" x2="160" y2="220"/><line x1="240" y1="0" x2="240" y2="220"/>
+        </g>
+        <line x1="90" y1="150" x2="230" y2="70" stroke="#3ce6f5" stroke-width="3" stroke-dasharray="7 6"/>
+        <circle cx="160" cy="110" r="4" fill="#ff7b3d" stroke="#12142b" stroke-width="2"/>
+      </svg>
+      <button class="mapNode cur" data-s="lighthouse" style="left:28%;top:68%">
+        <span class="dot"></span><b>灯塔星区</b><small>安全 · 母港</small>
+      </button>
+      <button class="mapNode danger" data-s="helios" style="left:72%;top:32%">
+        <span class="dot"></span><b>赫利俄斯星系</b><small>警报 · 恒星系</small>
+      </button>
+    </div>
+    <div class="mapInfo panel">
+      <div class="row"><b id="mapName">赫利俄斯星系</b><span id="mapDanger">危险度 · 警报</span></div>
+      <p id="mapDesc">恒星「赫利俄斯 A」与三颗公转行星构成的恒星系，含跃迁星门与采矿前哨。</p>
+      <div class="meta" id="mapMeta">星域地标：恒星 / 熔炉 b / 蔚蓝 c / 环带 d / 星门 Ω-01</div>
+      <button class="btn on" id="warpBtn">星门跃迁</button>
+    </div>
+  </div>
+</div>
+<div id="warpFlash"></div>
 
 <div id="loading">LOADING CEL VOYAGE<span class="blink">_</span></div>
 <script>
@@ -516,17 +593,18 @@ function buildSky(){
   scene.add(new THREE.Points(g,new THREE.PointsMaterial({ size:2.6, sizeAttenuation:false,
     map:starTex, vertexColors:true, transparent:true, alphaTest:.2, depthWrite:false, fog:false })));
   // 大色块卡通星云（硬边圆片，无渐变噪点）
+  const neb=skyNebula=new THREE.Group(); scene.add(neb);
   const blobs=[[-100,44,-130,92,P.neb,.30],[108,-36,-148,110,0x3a5dc8,.26],[26,78,-175,96,0x8c62d8,.20]];
   for(const [x,y,z,size,color,op] of blobs){
     const disc=new THREE.Mesh(new THREE.CircleGeometry(size*.5,10),
       new THREE.MeshBasicMaterial({ color, transparent:true, opacity:op, depthWrite:false, fog:false }));
-    disc.position.set(x,y,z); disc.lookAt(0,0,0); scene.add(disc);
+    disc.position.set(x,y,z); disc.lookAt(0,0,0); neb.add(disc);
     const inner=new THREE.Mesh(new THREE.CircleGeometry(size*.28,8),
       new THREE.MeshBasicMaterial({ color:0x9fa8ff, transparent:true, opacity:op*.6, depthWrite:false, fog:false }));
-    inner.position.set(x+size*.06,y+size*.04,z+1); inner.lookAt(0,0,0); scene.add(inner);
+    inner.position.set(x+size*.06,y+size*.04,z+1); inner.lookAt(0,0,0); neb.add(inner);
   }
   // 远景恒星：硬边亮盘 + 光芒十字
-  const sun=new THREE.Group(); sun.position.set(-72,56,-96);
+  const sun=skySun=new THREE.Group(); sun.position.set(-72,56,-96);
   sun.add(new THREE.Mesh(new THREE.CircleGeometry(7,12), new THREE.MeshBasicMaterial({ color:P.sun, fog:false })));
   sun.add(new THREE.Mesh(new THREE.CircleGeometry(10,12), new THREE.MeshBasicMaterial({ color:0xffd166, transparent:true, opacity:.35, fog:false })));
   sun.lookAt(0,0,0); scene.add(sun);
@@ -541,9 +619,9 @@ function buildSky(){
       new THREE.MeshBasicMaterial({color:P.glow,transparent:true,opacity:.24,side:THREE.DoubleSide,depthWrite:false,fog:false}));
     bm.position.y=s*24; beamG.add(bm);
   }
-  pulsar.userData.beams=beamG; scene.add(pulsar);
+  pulsar.userData.beams=beamG; neb.add(pulsar);
 }
-let pulsar;
+let pulsar, skySun, skyNebula;
 buildSky();
 
 // === 赛璐璐体素星球 ===
@@ -1132,7 +1210,7 @@ function updateDust(){
 }
 function updateGuide(t){
   const dist=shipPos.distanceTo(STATION_POS);
-  guideMesh.visible=(focus==='ship'&&dist>9);
+  guideMesh.visible=(sectorId==='lighthouse'&&focus==='ship'&&dist>9);
   if(!guideMesh.visible) return;
   _gv.copy(STATION_POS).sub(shipPos);
   const len=_gv.length(); _gv.normalize();
@@ -1146,6 +1224,125 @@ function updateGuide(t){
 }
 buildPlanet(); buildPlanetEngineering(); buildGasGiant(); buildLavaPlanet();
 buildStation(); buildShip(); buildWarships(); buildDebris();
+
+// === 第二星域「赫利俄斯恒星系」：恒星 + 公转行星 + 星门 + 前哨 ===
+const HELIOS_CENTER=new THREE.Vector3(0,10,-88);
+const GATE_POS=new THREE.Vector3(20,0,14);
+let sectorBGroup, heliosSun, heliosRays, heliosGateRing, heliosOutpost;
+let heliosCorona=[], heliosPlanets=[], heliosPatrols=[];
+function stripeTex(bands, extra){
+  return pixTexture(pixCanvas(64,(g,s)=>{
+    const h=s/bands.length;
+    bands.forEach((c,i)=>{ g.fillStyle=c; g.fillRect(0,Math.floor(i*h),s,Math.ceil(h)+1); });
+    if(extra) extra(g,s);
+  }));
+}
+function celSphere(r, seg, tex, opt={}){
+  const g=new THREE.Group();
+  const geo=new THREE.SphereGeometry(1,seg,Math.round(seg*.7));
+  const m=new THREE.Mesh(geo,celMaterial(0xffffff,Object.assign({map:tex,spec:false,rim:opt.rim!==false},opt)));
+  m.scale.setScalar(r); g.add(m);
+  const o=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:opt.ink||0x0b0c1c,side:THREE.BackSide,fog:false}));
+  o.scale.setScalar(r*1.035); g.add(o);
+  return g;
+}
+function buildHeliosSector(){
+  sectorBGroup=new THREE.Group(); sectorBGroup.visible=false; scene.add(sectorBGroup);
+  const sunTex=stripeTex(['#fff3b0','#ffd166','#ff9f43','#f97316','#ffd166','#ffb347','#fff3b0'],(g,s)=>{
+    g.fillStyle='#fff0a6'; for(let i=0;i<s;i+=16) g.fillRect(i,(i*7)%s,4,4);
+  });
+  heliosSun=celSphere(13,24,sunTex,{ink:0x5a2408,rim:false,emissive:0xff8c2a,emissiveIntensity:.55});
+  heliosSun.position.copy(HELIOS_CENTER); sectorBGroup.add(heliosSun);
+  for(const [r,c,op] of [[15.4,0xffd166,.26],[18.4,0xff7b3d,.13]]){
+    const disc=new THREE.Mesh(new THREE.CircleGeometry(r,24),
+      new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op,depthWrite:false,fog:false}));
+    disc.position.copy(HELIOS_CENTER); sectorBGroup.add(disc); heliosCorona.push(disc);
+  }
+  heliosRays=new THREE.Group(); heliosRays.position.copy(HELIOS_CENTER);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(1.4,10),
+      new THREE.MeshBasicMaterial({color:i%2?0xffe08a:0xffb347,transparent:true,opacity:.45,depthWrite:false,fog:false}));
+    m.rotation.z=a; m.position.set(Math.sin(a)*17.5,Math.cos(a)*17.5,-1); heliosRays.add(m);
+  }
+  sectorBGroup.add(heliosRays);
+  const defs=[
+    {r:2.8,orb:30,speed:.16,tilt:.12,tex:stripeTex(['#5a2a22','#8c3a24','#d95d2b','#ff9f43','#8c3a24'],(g,s)=>{
+      g.fillStyle='#ffcf6b'; for(let i=0;i<s;i+=12) g.fillRect(i,(i*5)%s,5,3); })},
+    {r:3.8,orb:48,speed:.105,tilt:-.09,tex:stripeTex(['#1f5fa8','#2f86c9','#59b6e8','#e8f4ff','#2f86c9','#1f5fa8'])},
+    {r:6.4,orb:72,speed:.062,tilt:.16,tex:stripeTex(['#7c5a9e','#a37ac0','#d8b4e2','#9d74b8','#e8c98a','#a37ac0'])}
+  ];
+  defs.forEach((d,i)=>{
+    const plane=new THREE.Group(); plane.position.copy(HELIOS_CENTER);
+    plane.rotation.x=d.tilt; plane.rotation.z=d.tilt*.6; sectorBGroup.add(plane);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(d.orb-.10,d.orb+.10,72),
+      new THREE.MeshBasicMaterial({color:0x8fd8ff,transparent:true,opacity:.36,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+    ring.rotation.x=-Math.PI/2; plane.add(ring);
+    const holder=new THREE.Group(); plane.add(holder);
+    const pl=celSphere(d.r,18,d.tex); holder.add(pl);
+    if(i===2){
+      const pr=new THREE.Mesh(new THREE.RingGeometry(d.r*1.35,d.r*1.85,28),
+        new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:.75,side:THREE.DoubleSide,fog:false}));
+      pr.rotation.x=-Math.PI/2+.32; pl.add(pr);
+    }
+    heliosPlanets.push({holder,speed:d.speed,phase:i*2.1,orb:d.orb,mesh:pl});
+  });
+  const gb=new VoxelBuilder();
+  for(let i=0;i<12;i++){
+    const a=i/12*Math.PI*2;
+    gb.add(Math.cos(a)*5.6,Math.sin(a)*5.6+5.6,0,1.5,1.5,1.5,i%2?0x334687:0x4a5a8c,{tier:'major'});
+  }
+  for(const s of [-1,1]){
+    gb.add(s*6.6,2.2,0,1.1,4.4,1.4,0x2b366c,{tier:'major'});
+    gb.add(s*6.6,5.0,.7,.5,.5,.25,P.glow,{emissive:P.glow,emissiveIntensity:1.2,tier:'detail'});
+  }
+  const gate=new THREE.Group(); gb.build(gate); gate.position.copy(GATE_POS); sectorBGroup.add(gate);
+  heliosGateRing=new THREE.Mesh(new THREE.RingGeometry(4.3,4.8,24),
+    new THREE.MeshBasicMaterial({color:P.glow,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+  heliosGateRing.position.copy(GATE_POS).add(new THREE.Vector3(0,5.6,0)); sectorBGroup.add(heliosGateRing);
+  const ob=new VoxelBuilder();
+  ob.add(0,0,0,7.2,1.0,5.4,0x3a4878,{tier:'major'});
+  ob.add(0,.9,0,3.4,2.0,3.0,0x4a5a8c,{tier:'major'});
+  ob.add(0,2.3,0,1.0,1.8,1.0,P.glow,{emissive:P.glow,emissiveIntensity:.9,tier:'detail'});
+  for(const x of [-2.6,2.6]) ob.add(x,1.0,0,1.2,.4,4.2,P.warn,{tier:'detail'});
+  heliosOutpost=new THREE.Group(); ob.build(heliosOutpost);
+  heliosOutpost.position.set(-26,-4,-34); sectorBGroup.add(heliosOutpost);
+  const rn=new THREE.Group(), rb=new VoxelBuilder(), rng=(()=>{
+    let a=99173; return ()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a);
+      t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; })();
+  for(let i=0;i<18;i++){
+    const a=rng()*Math.PI*2, d=42+rng()*48;
+    rb.add(Math.cos(a)*d,(rng()-.5)*10,-56+Math.sin(a)*d*.6,
+      1.0+rng()*1.6,.9+rng()*1.4,1.0+rng()*1.4,i%3?0x6c6890:0x9a6b36,{tier:'detail'});
+  }
+  rb.build(rn); sectorBGroup.add(rn);
+  for(let i=0;i<3;i++){
+    const pb=new VoxelBuilder();
+    pb.add(0,0,0,1.4,.42,2.4,0xfff6e8,{tier:'major'});
+    pb.add(0,.18,-1.3,.9,.28,.6,P.glow,{emissive:P.glow,emissiveIntensity:.9,tier:'detail'});
+    for(const s of [-1,1]) pb.add(s*1.05,0,-.2,.9,.22,1.1,0x3ce6f5,{tier:'detail'});
+    const pg=new THREE.Group(); pb.build(pg); sectorBGroup.add(pg); heliosPatrols.push(pg);
+  }
+}
+function updateHeliosSector(t){
+  if(!sectorBGroup||!sectorBGroup.visible) return;
+  heliosSun.rotation.y=t*.035;
+  heliosSun.scale.setScalar(1+Math.sin(t*1.6)*.018);
+  heliosCorona.forEach(c=>c.lookAt(camera.position));
+  heliosRays.lookAt(camera.position); heliosRays.rotation.z=t*.03;
+  heliosPlanets.forEach(p=>{
+    const a=t*p.speed+p.phase;
+    p.holder.position.set(Math.cos(a)*p.orb,0,Math.sin(a)*p.orb);
+    p.mesh.rotation.y=t*.18;
+  });
+  heliosGateRing.rotation.z=t*.22;
+  heliosPatrols.forEach((p,i)=>{
+    const a=t*.42+i/3*Math.PI*2;
+    p.position.set(Math.cos(a)*13,4+Math.sin(t*1.2+i)*1.6,GATE_POS.z-12+Math.sin(a)*10);
+    p.rotation.y=-a+Math.PI/2;
+  });
+}
+buildHeliosSector();
 
 // === 分层巨物感：两套尺度预设（只改变换/镜头/碰撞，不重建几何与批次） ===
 const SCALE_PRESETS = {
@@ -1260,9 +1457,6 @@ tuneBtn.addEventListener('click',()=>{
   boldOutline=!boldOutline; setOutlineScale(boldOutline?1:.55);
   tuneBtn.textContent=boldOutline?'描边 粗':'描边 细';
 });
-scaleBtn.addEventListener('click',()=>{
-  audioInit(); sfx.click(); applyScale(scaleMode==='mega'?'hero':'mega');
-});
 const sheet=document.getElementById('sheet');
 document.getElementById('specBtn').addEventListener('click',()=>sheet.classList.add('show'));
 document.getElementById('closeBtn').addEventListener('click',()=>sheet.classList.remove('show'));
@@ -1329,7 +1523,8 @@ const sfx={
   boost:()=>{ const now=performance.now(); if(now-boostSfxAt<400) return; boostSfxAt=now; tone(120,.24,'sawtooth',.05,0,260); },
   dock:()=>{ tone(440,.12,'triangle',.055,0); tone(554,.12,'triangle',.055,.11); tone(659,.22,'triangle',.055,.22); },
   nav:()=>{ tone(523,.1,'square',.035,0); tone(784,.14,'square',.035,.1); },
-  warn:()=>{ tone(190,.14,'sawtooth',.035,0); tone(150,.16,'sawtooth',.035,.17); }
+  warn:()=>{ tone(190,.14,'sawtooth',.035,0); tone(150,.16,'sawtooth',.035,.17); },
+  warp:()=>{ tone(110,.42,'sawtooth',.05,0,720); tone(880,.18,'square',.035,.28,1320); }
 };
 function audioSetEngine(level){
   if(!audioCtx||!engineGain) return;
@@ -1361,6 +1556,7 @@ dockBtn.addEventListener('pointerdown',e=>{
 });
 returnBtn.addEventListener('pointerdown',e=>{
   e.stopPropagation(); audioInit(); sfx.nav();
+  if(sectorId==='helios'){ startWarp('lighthouse'); return; }
   returnTimer=2.4; dockTimer=0; docked=false; dockCelebrate=0; navActive=false; navTarget=null;
   input.x=input.y=input.boost=0; knob.style.transform='';
   boostBtn.classList.remove('on');
@@ -1370,7 +1566,7 @@ returnBtn.addEventListener('pointerdown',e=>{
 const radarBtn=document.getElementById('radar'), radarCv=document.getElementById('radarCv');
 const rctx=radarCv.getContext('2d');
 const RADAR_R=46; let RADAR_RANGE=135;
-const LANDMARKS=[
+let LANDMARKS=[
   {n:'灯塔星港',s:'S',p:STATION_POS,c:'#3CE6F5'},
   {n:'苍蓝Ⅳ',s:'P',p:PLANET_POS,c:'#6FD3FF'},
   {n:'赫利俄斯',s:'G',p:GIANT_POS,c:'#FFD166'},
@@ -1379,6 +1575,9 @@ const LANDMARKS=[
 ];
 let radarHits=[];
 function drawRadar(){
+  if(sectorId==='helios'&&heliosPlanets.length===3){
+    for(let i=0;i<3;i++) LANDMARKS[i+1].p.copy(heliosPlanets[i].holder.getWorldPosition(tmp));
+  }
   const w=radarCv.width, h=radarCv.height, cx=w/2, cy=h/2;
   rctx.clearRect(0,0,w,h);
   rctx.strokeStyle='rgba(255,255,255,.22)'; rctx.lineWidth=1;
@@ -1423,6 +1622,155 @@ radarBtn.addEventListener('pointerdown',e=>{
   input.x=input.y=input.boost=0; knob.style.transform=''; boostBtn.classList.remove('on');
   sfx.nav(); showToast('自动导航 · 前往'+best.n);
 });
+
+// === 星域航图与星门跃迁：整组显隐切换，坐标归零，只驻留当前星域 ===
+const HELIOS_FOCUS={
+  ship:{dist:20,pitch:.18,yaw:.12,title:'星门 Ω-01 · 跃迁入口',desc:'青色星门 / 恒星与公转行星同框 · 摇杆自由飞行'},
+  sun:{dist:58,pitch:.14,yaw:.22,title:'恒星 · 赫利俄斯 A',desc:'硬边条纹日面 / 深棕轮廓壳 / 双层日冕与八道光芒'},
+  p1:{dist:20,pitch:.24,yaw:.28,title:'熔炉 b · 近恒星岩质行星',desc:'熔岩裂隙贴图 / 高速公转 · 轨道周期最短'},
+  p2:{dist:24,pitch:.24,yaw:.28,title:'蔚蓝 c · 海洋行星',desc:'硬边云带 / 青色大气轮廓 · 中轨道'},
+  p3:{dist:38,pitch:.20,yaw:.28,title:'环带 d · 气态巨行星',desc:'紫金条纹 / 双层行星环 · 外轨道最慢'},
+  gate:{dist:30,pitch:.24,yaw:2.9,title:'星门 Ω-01',desc:'十二段环形门框 / 青色跃迁内圈 · 靠近可返回母港'},
+  outpost:{dist:26,pitch:.30,yaw:.40,title:'赫利俄斯采矿前哨',desc:'信标塔 / 警示平台 / 小行星带'}
+};
+const HELIOS_CHIPS=[['ship','星门'],['sun','恒星'],['p1','熔炉b'],['p2','蔚蓝c'],['p3','环带d'],['gate','跃迁门'],['outpost','前哨']];
+const LIGHTHOUSE_CHIPS=[['ship','飞船'],['station','空间站'],['pad','停机坪'],['planet','星球'],['mega','行星工程'],['warship','战舰'],['giant','巨行星'],['lava','熔岩星'],['crew','船员']];
+const SECTORS={
+  lighthouse:{
+    name:'灯塔星区', bg:P.bg, fog:P.fog,
+    desc:'星港母星区。PICO-07 探索艇、灯塔空间站、苍蓝 Ⅳ 与战列舰编队在此巡航。',
+    meta:'星域地标：灯塔星港 / 苍蓝 Ⅳ / 赫利俄斯 / 赤炉 / 阿卡迪亚',
+    soft:()=>S.softLimit, hard:()=>S.hardLimit, radar:()=>S.radarRange,
+    returnPos:()=>RETURN_POS, spawn:()=>new THREE.Vector3(0,0,4),
+    cam:()=>({yaw:.28,pitch:.34,dist:24}),
+    focus:()=>S.focus, chips:LIGHTHOUSE_CHIPS,
+    landmarks:()=>[
+      {n:'灯塔星港',s:'S',p:STATION_POS,c:'#3CE6F5'},
+      {n:'苍蓝Ⅳ',s:'P',p:PLANET_POS,c:'#6FD3FF'},
+      {n:'赫利俄斯',s:'G',p:GIANT_POS,c:'#FFD166'},
+      {n:'赤炉',s:'L',p:LAVA_POS,c:'#FF7B3D'},
+      {n:'阿卡迪亚',s:'W',p:WARSHIP_POS,c:'#FFF6E8'}
+    ],
+    focusPoints:()=>({
+      ship:()=>shipPos, station:()=>STATION_POS, pad:()=>PAD_POS,
+      planet:()=>PLANET_POS, mega:()=>PLANET_POS, warship:()=>WARSHIP_POS,
+      giant:()=>GIANT_POS, lava:()=>LAVA_POS,
+      crew:()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-6.6,-.72,9.6).multiplyScalar(STATION_SCALE))
+    })
+  },
+  helios:{
+    name:'赫利俄斯星系', bg:0x1a1030, fog:0x2a1846,
+    desc:'恒星「赫利俄斯 A」与三颗公转行星构成的恒星系，含跃迁星门与采矿前哨。',
+    meta:'星域地标：恒星 / 熔炉 b / 蔚蓝 c / 环带 d / 星门 Ω-01',
+    soft:()=>145, hard:()=>185, radar:()=>185,
+    returnPos:()=>GATE_POS, spawn:()=>new THREE.Vector3(14,0,24),
+    cam:()=>({yaw:.12,pitch:.18,dist:20}),
+    focus:()=>HELIOS_FOCUS, chips:HELIOS_CHIPS,
+    landmarks:()=>[
+      {n:'赫利俄斯A',s:'*',p:HELIOS_CENTER,c:'#FFD166'},
+      {n:'熔炉b',s:'1',p:heliosPlanets[0].holder.getWorldPosition(new THREE.Vector3()),c:'#FF7B3D'},
+      {n:'蔚蓝c',s:'2',p:heliosPlanets[1].holder.getWorldPosition(new THREE.Vector3()),c:'#6FD3FF'},
+      {n:'环带d',s:'3',p:heliosPlanets[2].holder.getWorldPosition(new THREE.Vector3()),c:'#D8B4E2'},
+      {n:'星门Ω',s:'Ω',p:GATE_POS,c:'#3CE6F5'}
+    ],
+    focusPoints:()=>({
+      ship:()=>shipPos, sun:()=>HELIOS_CENTER, gate:()=>GATE_POS,
+      outpost:()=>heliosOutpost.position,
+      p1:()=>heliosPlanets[0].holder.getWorldPosition(new THREE.Vector3()),
+      p2:()=>heliosPlanets[1].holder.getWorldPosition(new THREE.Vector3()),
+      p3:()=>heliosPlanets[2].holder.getWorldPosition(new THREE.Vector3())
+    })
+  }
+};
+let sectorId='lighthouse', mapSel='lighthouse', warping=false;
+const focusRow=document.getElementById('focus');
+function setFocusPoints(map){
+  for(const k of Object.keys(focusPoints)) delete focusPoints[k];
+  Object.assign(focusPoints,map);
+}
+function rebuildFocusChips(list){
+  focusRow.querySelectorAll('.chip[data-f]').forEach(el=>el.remove());
+  const tune=focusRow.querySelector('#tuneBtn');
+  for(const [k,label] of list){
+    const b=document.createElement('button');
+    b.className='chip'; b.dataset.f=k; b.textContent=label;
+    b.addEventListener('click',()=>{ audioInit(); sfx.click(); setFocus(k); });
+    focusRow.insertBefore(b,tune);
+  }
+}
+function applySector(id, silent=false){
+  const cfg=SECTORS[id]; if(!cfg) return;
+  sectorId=id; mapSel=id;
+  world.visible=id==='lighthouse';
+  sectorBGroup.visible=id==='helios';
+  if(skySun) skySun.visible=id==='lighthouse';
+  if(skyNebula) skyNebula.visible=id==='lighthouse';
+  scene.background.setHex(cfg.bg); scene.fog.color.setHex(cfg.fog);
+  SOFT_LIMIT=cfg.soft(); HARD_LIMIT=cfg.hard(); RADAR_RANGE=cfg.radar();
+  RETURN_POS.copy(cfg.returnPos());
+  FOCUS=cfg.focus();
+  setFocusPoints(cfg.focusPoints());
+  rebuildFocusChips(cfg.chips);
+  shipPos.copy(cfg.spawn()); speed=0; energy=1;
+  navActive=false; navTarget=null; dockTimer=0; returnTimer=0;
+  docked=false; dockCelebrate=0; edgeWarned=false;
+  edgeWarnEl.classList.remove('show'); boostBtn.classList.remove('on');
+  input.x=input.y=input.boost=0; knob.style.transform='';
+  const c=cfg.cam(); camYaw=c.yaw; camPitch=c.pitch; camDist=c.dist;
+  document.getElementById('dstLabel').textContent=id==='helios'?'距星门':'距空间站';
+  returnBtn.innerHTML=id==='helios'?'星门<small>返航</small>':'返航<small>星港</small>';
+  document.getElementById('brand').querySelector('.s').textContent=
+    '当前星域 · '+cfg.name+' / '+(id==='helios'?'警报':'安全');
+  scaleBtn.disabled=id!=='lighthouse';
+  scaleBtn.textContent=id==='lighthouse'?(scaleMode==='mega'?'比例 巨物':'比例 英雄'):'比例 —';
+  syncMapUI();
+  setFocus('ship');
+  if(!silent) showToast('星门跃迁完成 · 已进入'+cfg.name);
+}
+const starMap=document.getElementById('starMap'), mapBtn=document.getElementById('mapBtn');
+const mapClose=document.getElementById('mapClose'), warpBtn=document.getElementById('warpBtn');
+const warpFlash=document.getElementById('warpFlash');
+function syncMapUI(){
+  const cfg=SECTORS[mapSel];
+  document.getElementById('mapName').textContent=cfg.name;
+  document.getElementById('mapDanger').textContent='危险度 · '+(mapSel==='helios'?'警报':'安全');
+  document.getElementById('mapDesc').textContent=cfg.desc;
+  document.getElementById('mapMeta').textContent=cfg.meta;
+  starMap.querySelectorAll('.mapNode').forEach(el=>{
+    el.classList.toggle('cur',el.dataset.s===sectorId);
+    el.classList.toggle('sel',el.dataset.s===mapSel);
+  });
+  warpBtn.disabled=mapSel===sectorId||warping;
+  warpBtn.textContent=mapSel===sectorId?'当前所在星域':'星门跃迁 · '+cfg.name;
+}
+function openMap(){
+  if(warping) return; audioInit(); sfx.click();
+  mapSel=sectorId; syncMapUI(); starMap.classList.add('show');
+}
+function closeMap(){ starMap.classList.remove('show'); }
+function startWarp(target){
+  if(warping||target===sectorId||!SECTORS[target]) return;
+  warping=true; sfx.warp(); closeMap(); syncMapUI();
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+    applySector(target); warping=false; return;
+  }
+  warpFlash.classList.add('on');
+  setTimeout(()=>applySector(target),350);
+  setTimeout(()=>warpFlash.classList.remove('on'),650);
+  setTimeout(()=>{ warping=false; syncMapUI(); },820);
+}
+mapBtn.addEventListener('click',openMap);
+mapClose.addEventListener('click',()=>{ sfx.click(); closeMap(); });
+starMap.addEventListener('click',e=>{ if(e.target===starMap) closeMap(); });
+starMap.querySelectorAll('.mapNode').forEach(el=>el.addEventListener('click',()=>{
+  audioInit(); sfx.click(); mapSel=el.dataset.s; syncMapUI();
+}));
+warpBtn.addEventListener('click',()=>startWarp(mapSel));
+addEventListener('keydown',e=>{ if(e.code==='Escape'&&starMap.classList.contains('show')) closeMap(); });
+scaleBtn.addEventListener('click',()=>{
+  if(sectorId!=='lighthouse') return;
+  audioInit(); sfx.click(); applyScale(scaleMode==='mega'?'hero':'mega');
+});
 let dragId=null,lastX=0,lastY=0;
 renderer.domElement.addEventListener('pointerdown',e=>{ dragId=e.pointerId; lastX=e.clientX; lastY=e.clientY; });
 renderer.domElement.addEventListener('pointermove',e=>{
@@ -1444,7 +1792,7 @@ let perfFrames=0, perfMs=0;
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),.05), t=clock.elapsedTime;
-  if(document.hidden) return;
+  if(document.hidden||starMap.classList.contains('show')||warping){ renderer.render(scene,camera); return; }
   if(!perfLow && perfFrames<150){
     perfFrames++;
     if(perfFrames>30) perfMs+=dt*1000;
@@ -1559,7 +1907,7 @@ function animate(){
   for(const r of debrisGroup.userData.rocks){
     r.rotation.x+=r.userData.spin.x*dt; r.rotation.y+=r.userData.spin.y*dt; r.rotation.z+=r.userData.spin.z*dt;
   }
-  updateDust(); updateGuide(t);
+  updateDust(); updateGuide(t); updateHeliosSector(t);
 
   camGoal.copy(focusPoints[focus]());
   camTarget.lerp(camGoal,Math.min(1,dt*(focus==='ship'?4:2.6)));
@@ -1574,13 +1922,14 @@ function animate(){
   renderer.render(scene,camera);
 
   document.getElementById('spd').textContent=String(Math.round(speed*12)).padStart(3,'0');
-  const stDist=shipPos.distanceTo(STATION_POS);
-  document.getElementById('dst').textContent=String(Math.round(stDist)).padStart(2,'0');
+  const stDist=shipPos.distanceTo(STATION_POS), gateDist=shipPos.distanceTo(GATE_POS);
+  document.getElementById('dst').textContent=String(Math.round(sectorId==='helios'?gateDist:stDist)).padStart(2,'0');
   document.getElementById('barfill').style.width=Math.round(energy*100)+'%';
   drawRadar();
   audioSetEngine(.012+Math.min(1,speed/21)*.045+(boosting?.018:0));
-  dockBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && returnTimer<=0 && !navActive && stDist<12.5);
-  returnBtn.classList.toggle('show', (focus==='ship'||focus==='pad') && dockTimer<=0 && returnTimer<=0 && !navActive && stDist>=26);
+  const gameBtns=(focus==='ship'||focus==='pad')&&dockTimer<=0&&returnTimer<=0&&!navActive;
+  dockBtn.classList.toggle('show', sectorId==='lighthouse'&&gameBtns&&stDist<12.5);
+  returnBtn.classList.toggle('show', sectorId==='lighthouse'?gameBtns&&stDist>=26:gameBtns&&gateDist<20);
 }
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
@@ -1595,8 +1944,11 @@ document.getElementById('glRetryBtn').addEventListener('click',()=>{
   location.href=location.pathname+'?'+p.toString();
 });
 applyScale(/[?&]scale=hero/.test(location.search)?'hero':'mega', true);
+applySector(/[?&]sector=helios/.test(location.search)?'helios':'lighthouse', true);
 const qf=new URLSearchParams(location.search).get('focus');
 setFocus(FOCUS[qf]?qf:'ship');
+if(/[?&]map=1/.test(location.search)) openMap();
+if(/[?&]sel=helios/.test(location.search)){ mapSel='helios'; syncMapUI(); }
 animate();
 document.getElementById('loading').classList.add('hide');
 </script>
