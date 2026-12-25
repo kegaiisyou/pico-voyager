@@ -1042,7 +1042,7 @@ function buildLavaPlanet(){
     const n=noise3(x*.75,y*.75,z*.75);
     (Math.abs(n)<.14?lava:rock).push([x,y,z]);
   }
-  const ri=new THREE.InstancedMesh(UNIT,celMaterial(0xffffff,{spec:false,rim:false}),rock.length);
+  const ri=new THREE.InstancedMesh(UNIT,celMaterial(0xffffff,{spec:false,rim:false,emissive:0x2b2038,emissiveIntensity:.22}),rock.length);
   rock.forEach((c,i)=>{
     _m4.compose(_v.set(c[0],c[1],c[2]),_q.identity(),_s.set(1.02,1.02,1.02));
     ri.setMatrixAt(i,_m4); ri.setColorAt(i,cc.setHex(i%5===0?P.dark:0x4a4464));
@@ -1054,8 +1054,9 @@ function buildLavaPlanet(){
     li.setMatrixAt(i,_m4); li.setColorAt(i,cc.setHex(i%3===0?P.sun:(i%2===0?P.lava:P.ember)));
   });
   li.instanceMatrix.needsUpdate=true; li.computeBoundingSphere(); lavaGroup.add(li);
-  lavaGroup.add(new THREE.Mesh(new THREE.SphereGeometry(LAVA_R+1.25,20,16),
-    new THREE.MeshBasicMaterial({color:P.ink,side:THREE.BackSide,fog:false})));
+  // 描边壳贴合体素外壳，避免背光面形成纯黑圆盘遮挡战斗视野
+  lavaGroup.add(new THREE.Mesh(new THREE.SphereGeometry(LAVA_R+.35,20,16),
+    new THREE.MeshBasicMaterial({color:0x241c33,side:THREE.BackSide,fog:false,depthWrite:false})));
   // 破碎岩环
   const rng=(()=>{let a=3307;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
     t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};})();
@@ -1243,7 +1244,7 @@ function shipStats(){
     barrels:1+(missile?1:0)+(mg>=2?1:0),
     speedMul:T.spd*(hasThruster?1.18:1)*(1+.08*s.tune.thrust),
     shieldMax:hasShield?45:0,
-    pickupRange:hasCargo?11.25:7.5,
+    pickupRange:hasCargo?16.5:11.25,
     powerUsed:powerUsed(s), powerMax:T.power
   };
 }
@@ -1771,12 +1772,14 @@ const focusPoints={
   giant:()=>GIANT_POS, lava:()=>LAVA_POS,
   crew:()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-3.4,2.1,7.2).multiplyScalar(STATION_SCALE))
 };
-function setFocus(f){
+function setFocus(f,keepCam=false){
   focus=f;
   document.querySelectorAll('.chip[data-f]').forEach(el=>el.classList.toggle('on',el.dataset.f===f));
   document.getElementById('caption').innerHTML=`<b>${FOCUS[f].title}</b>${FOCUS[f].desc}<br><span>拖动屏幕旋转视角 · 摇杆移动</span>`;
-  camDist=FOCUS[f].dist; camPitch=FOCUS[f].pitch; camYaw=FOCUS[f].yaw;
-  camTarget.copy(focusPoints[f]());
+  if(!keepCam){
+    camDist=FOCUS[f].dist; camPitch=FOCUS[f].pitch; camYaw=FOCUS[f].yaw;
+    camTarget.copy(focusPoints[f]());
+  }
 }
 document.querySelectorAll('.chip[data-f]').forEach(el=>el.addEventListener('click',()=>{ audioInit(); sfx.click(); setFocus(el.dataset.f); }));
 
@@ -2311,7 +2314,7 @@ function showLootFeed(m){
 }
 function syncHUD(){
   const hp=Math.ceil(hull), pct=Math.max(0,Math.round(hull/maxHull*100));
-  const key=hp+'|'+pct+'|'+Math.ceil(shield)+'|'+activeShipId+'|'+activeOutpost+'|'+credits+'|'+matCount.join(',');
+  const key=hp+'|'+pct+'|'+maxHull+'|'+Math.ceil(shield)+'|'+activeShipId+'|'+activeOutpost+'|'+credits+'|'+matCount.join(',');
   if(key===lastHudKey) return;
   lastHudKey=key;
   hpNumEl.textContent=hp+'/'+maxHull+(shield>0?' +'+Math.ceil(shield):'');
@@ -2366,7 +2369,8 @@ function activateOutpost(idx){
   enemyMeshes.forEach(m=>m.instanceColor.needsUpdate=true);
   skillBtn.classList.add('show'); vitalsEl.classList.add('alert'); captionEl.classList.add('hide');
   alertBtn.classList.add('on'); alertBtn.textContent='解除';
-  setFocus('ship'); syncHUD();
+  navActive=false; navTarget=null; // 遇敌立即接管航行，避免自动导航把船拖离交战区
+  setFocus('ship',true); syncHUD(); // 平滑跟随，不重置玩家手调的视角与缩放
   sfx.warn(); showToast('接敌 · '+o.name+'（'+total+' 目标）· 自动火控已接管');
 }
 function endCombat(keepLoot=false){
@@ -2476,7 +2480,7 @@ function refreshHangarSlots(){
 }
 const DRONE_N=2;
 const cargoDrones=Array.from({length:DRONE_N},()=>({
-  alive:false,phase:'out',pos:new THREE.Vector3(),target:new THREE.Vector3(),life:0,loads:0,cr:0
+  alive:false,phase:'out',pos:new THREE.Vector3(),target:new THREE.Vector3(),life:0,loads:0,cr:0,mats:[0,0,0]
 }));
 const droneGroup=new THREE.Group(); scene.add(droneGroup);
 const droneMeshes=cargoDrones.map(()=>{
@@ -2491,7 +2495,7 @@ function dispatchDrone(){
   if(!d){ showToast('运输舰均在出勤中'); return false; }
   const ore=ores.find(o=>o.alive);
   d.alive=true; d.phase='out'; d.pos.copy(carrierPos());
-  d.target.copy(ore?ore.pos:shipPos); d.life=0; d.loads=0; d.cr=0;
+  d.target.copy(ore?ore.pos:shipPos); d.life=0; d.loads=0; d.cr=0; d.mats=[0,0,0];
   sfx.nav(); showToast('无人运输舰已起飞 · 前往回收战利品'); return true;
 }
 function updateDrones(dt,t){
@@ -2503,7 +2507,7 @@ function updateDrones(dt,t){
     cvDir.subVectors(dest,d.pos); const dist=cvDir.length();
     if(dist<2.2){
       if(d.phase==='back'){
-        credits+=d.cr; matCount[0]+=d.loads; saveProgress(); syncHUD();
+        credits+=d.cr; for(let k=0;k<3;k++) matCount[k]+=d.mats[k]; saveProgress(); syncHUD();
         floatText('运输 +'+d.cr+' CR',d.pos,'core');
         showToast('运输舰返港 · 交付 '+d.cr+' CR');
         d.alive=false; m.visible=false; return;
@@ -2511,7 +2515,7 @@ function updateDrones(dt,t){
       let got=0;
       for(const o of ores){
         if(!o.alive) continue;
-        if(o.pos.distanceTo(d.pos)<14&&got<6){ o.alive=false; got++; d.loads++; d.cr+=MATS[o.type].cr; }
+        if(o.pos.distanceTo(d.pos)<14&&got<6){ o.alive=false; got++; d.loads++; d.cr+=MATS[o.type].cr; d.mats[o.type]++; }
       }
       d.phase='back'; d.life=0;
       if(!got) showToast('运输舰未发现可回收材料 · 返航');
@@ -2750,8 +2754,9 @@ function updateLootFx(dt,t){
     o.life-=dt;
     if(o.vel.lengthSq()>.01){ o.pos.addScaledVector(o.vel,dt); o.vel.multiplyScalar(Math.max(0,1-dt*3)); }
     cvDir.subVectors(shipPos,o.pos); const d=cvDir.length();
-    if(d<st.pickupRange) o.pos.addScaledVector(cvDir,Math.min(1,dt*(4+(st.pickupRange-d)*.8)));
-    if(d<1.9){
+    // 巨物尺度下战利品分布较散：近处强吸取，外围缓慢牵引，避免打完原地捡不到
+    if(d<st.pickupRange*2.4) o.pos.addScaledVector(cvDir,Math.min(1,dt*(d<st.pickupRange?(4+(st.pickupRange-d)*.8):1.6)));
+    if(d<2.4){
       o.alive=false;
       const m=MATS[o.type];
       credits+=m.cr; matCount[o.type]++; saveProgress();
@@ -2774,6 +2779,13 @@ function updateLootFx(dt,t){
 }
 function updateCombat(dt,t){
   const ss=shipStats();
+  // 船体归零：无论交战或被恒星灼烧，都按当前舰型上限紧急修复并脱离交战，保留已掉落材料
+  if(hull<=0){
+    sfx.warn(); showToast('船体受损 · 紧急修复完成，已脱离交战并返航');
+    endCombat(true); hull=Math.max(1,Math.round(maxHull*.75)); shield=0; invuln=2.5;
+    returnTimer=2.2; saveProgress(); syncHUD();
+    return;
+  }
   if(ss.shieldMax>0&&shield<ss.shieldMax) shield=Math.min(ss.shieldMax,shield+3*dt);
   for(let i=0;i<OUTPOSTS.length;i++){
     const o=OUTPOSTS[i], st=outpostState[i];
@@ -2784,7 +2796,7 @@ function updateCombat(dt,t){
   if(!combatActive){
     for(let i=0;i<OUTPOSTS.length;i++){
       const o=OUTPOSTS[i];
-      if(o.sector===sectorId&&!outpostState[i].cleared&&shipPos.distanceTo(o.pos)<24&&shipPos.distanceTo(carrierPos())>28){
+      if(returnTimer<=0&&dockTimer<=0&&invuln<=0&&o.sector===sectorId&&!outpostState[i].cleared&&shipPos.distanceTo(o.pos)<24&&shipPos.distanceTo(carrierPos())>28){
         activateOutpost(i); break;
       }
     }
@@ -2851,7 +2863,7 @@ function updateCombat(dt,t){
         const eb=ebullets.find(x=>!x.alive);
         if(eb){ eb.alive=true; eb.pos.copy(e.pos); eb.life=3.2; eb.dir.subVectors(shipPos,e.pos).normalize(); }
       }
-      if(!isCore&&d<2.8*ENEMY_VISUAL(e)){
+      if(!isCore&&d<1.55*ENEMY_VISUAL(e)){
         hurtPlayer(9);
         e.hp-=24; e.flash=.08; if(e.hp<=0) killEnemy(i);
       }
@@ -2932,12 +2944,6 @@ function updateCombat(dt,t){
     lockRing.visible=true; lockRing.position.copy(enemies[lockIdx].pos);
     lockRing.quaternion.copy(camera.quaternion); lockRing.rotateZ(t*.9);
   } else lockRing.visible=false;
-  // 船体归零：软惩罚，紧急修复并脱离交战
-  if(hull<=0){
-    sfx.warn(); showToast('船体受损 · 紧急修复完成，已脱离交战');
-    endCombat(); hull=60; returnTimer=2.2;
-    return;
-  }
   // 拉远脱离：不结算委托，据点巡逻队回巡航
   const o=OUTPOSTS[activeOutpost];
   if(shipPos.distanceTo(o.pos)>48){
