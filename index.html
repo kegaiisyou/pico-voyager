@@ -147,6 +147,26 @@
   #starMap .mapInfo .meta{ font-size:9px; color:var(--glow); letter-spacing:.4px; margin-bottom:10px; }
   #starMap #warpBtn{ width:100%; min-height:44px; font-size:12px; font-weight:800; letter-spacing:1px; }
   #starMap #warpBtn:disabled{ opacity:.45; pointer-events:none; }
+  /* 港口委托与补给面板：沿用赛璐璐硬边令牌 */
+  #portPanel{ position:fixed; z-index:12; inset:0; background:rgba(10,13,36,.82);
+              display:none; align-items:center; justify-content:center; padding:14px; }
+  #portPanel.show{ display:flex; }
+  #portPanel .card{ width:100%; max-width:420px; padding:12px; max-height:88vh; overflow:auto; }
+  #portPanel .head{ display:flex; align-items:center; gap:8px; padding-bottom:10px;
+                    border-bottom:3px solid var(--line); }
+  #portPanel .head b{ font-size:14px; letter-spacing:.8px; }
+  #portPanel .head em{ font-style:normal; flex:1; font-size:11px; color:var(--coin); text-align:right; }
+  #portPanel h4{ margin:12px 0 6px; font-size:10px; color:var(--glow); letter-spacing:1px; }
+  #portPanel .item{ display:flex; align-items:center; gap:8px; padding:8px; margin-bottom:6px;
+                    border:3px solid var(--line); background:var(--panel2); }
+  #portPanel .item .txt{ flex:1; min-width:0; }
+  #portPanel .item b{ display:block; font-size:11px; }
+  #portPanel .item small{ display:block; font-size:9px; color:var(--muted); margin-top:2px; }
+  #portPanel .item .btn{ min-height:44px; font-size:10px; padding:6px 8px; flex:0 0 auto; }
+  #portPanel .item .btn:disabled{ opacity:.45; pointer-events:none; }
+  #portPanel .item.done b{ color:var(--mat); }
+  #portPanel .foot{ display:flex; gap:8px; margin-top:10px; }
+  #portPanel .foot .btn{ flex:1; min-height:44px; }
   #warpFlash{ position:fixed; z-index:30; inset:0; background:#fff8ee; opacity:0;
               pointer-events:none; transition:opacity .18s cubic-bezier(.4,0,1,1); }
   #warpFlash.on{ opacity:1; }
@@ -258,7 +278,7 @@
     .chip{ padding:6px 7px; font-size:9px; }
     #vitals,#wallet{ top:calc(env(safe-area-inset-top) + 106px); }
     #caption{ top:calc(env(safe-area-inset-top) + 174px); max-width:196px; }
-    #toast{ top:calc(env(safe-area-inset-top) + 198px); }
+    #toast{ top:calc(env(safe-area-inset-top) + 258px); }
   }
   @media (min-width:760px){
     #stick{ left:26px; bottom:28px; } #boost{ right:28px; bottom:40px; }
@@ -283,7 +303,7 @@
 </div>
 
 <div id="vitals" class="panel">
-  <div class="topRow"><span class="lbl">船体 HULL</span><span id="waveBadge">警报 W1</span><b id="hpNum">100/100</b></div>
+  <div class="topRow"><span class="lbl">船体 HULL</span><span id="waveBadge">探索</span><b id="hpNum">100/100</b></div>
   <div id="hpBar"><div id="hpFill"></div></div>
 </div>
 <div id="wallet" class="panel">
@@ -353,12 +373,12 @@
     <ul>
       <li>手机：左下摇杆移动 / BOOST 加速 / 空白拖动转视角；桌面：WASD + Shift + 鼠标拖拽 + 滚轮</li>
       <li>靠近「灯塔」空间站时右下出现 <code>停靠</code>：自动对接停机坪、补满能量，船员加速挥手迎接；飞离星港后右下切换为 <code>返航</code>，一键自动导航回港</li>
-      <li>航行区半径 <code>135</code>，覆盖全部天体与战舰；进入 <code>105</code> 外围后星流柔和减速并亮起青色边界提示，推摇杆可随时打断返航</li>
+      <li>航行区半径 <code>220 / 275</code>（巨物，英雄 <code>150 / 190</code>），覆盖全部天体、据点与双向星门；进入外围后星流柔和减速，推摇杆可随时打断返航。天体均有实体碰撞，赫利俄斯恒星日冕会持续灼烧船体</li>
       <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
       <li>本弹窗底部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格；镜头焦点与比例预设也收纳于此，主画面不出现切视角按钮</li>
-      <li><b>比例预设（英雄 / 分层巨物）</b>：只改 Group 缩放与坐标、镜头参数、碰撞半径与描边系数，<b>不重建几何、不增加绘制批次与内存</b>。巨物预设中飞船 1.36×、船员约为飞船 1/6、苍蓝 Ⅳ 放大 2.65× 推远压顶、「灯塔」空间站 2.35× 并配低角度仰视镜头；航行区 145 / 185，省电档自动回退英雄比例，弹窗内「比例 巨物/英雄」可实时切换</li>
-      <li><b>星域航图与星门跃迁</b>：顶部 <code>星图</code> 打开全屏节点航图，选择「赫利俄斯星系」后 0.8s 白闪跃迁；两个星域整组显隐、坐标归零，内存只驻留当前星域。赫利俄斯星系含恒星「赫利俄斯 A」（硬边条纹日面 + 双层日冕 + 八道光芒）、三颗公转行星（熔炉 b / 蔚蓝 c / 环带 d，各自轨道线与倾角）、星门 Ω-01、采矿前哨与小行星带；靠近星门可一键跃迁回灯塔星区，也可用 <code>?sector=helios</code> 直达</li>
-      <li><b>警报态战斗 · RPG 掉落循环</b>：进入赫利俄斯警报星系自动开战；灯塔星区飞近「阿卡迪亚」战舰 <code>26</code> 单位内或点顶部 <code>警报</code> 手动开启。射程 <code>26</code> 内自动锁定最近敌机开火、无需准星；右下「齐射」8 秒冷却；敌机头顶血条实时显示，击毁触发爆破碎片与冲击环并爆出 <b>合金碎片 / 能量晶核 / 星尘矿</b>，靠近自动吸取换成 <code>CR</code> 信用点（本地保存）；波次清空自动续波，船体归零紧急修复并脱离交战</li>
+      <li><b>比例预设（英雄 / 分层巨物）</b>：只改 Group 缩放与坐标、镜头参数、碰撞半径与描边系数，<b>不重建几何、不增加绘制批次与内存</b>。巨物预设中飞船 1.36×、船员约为飞船 1/6、苍蓝 Ⅳ 放大 2.65× 推远压顶、「灯塔」空间站 2.35× 并配低角度仰视镜头；航行区 220 / 275，省电档自动回退英雄比例，弹窗内「比例 巨物/英雄」可实时切换</li>
+      <li><b>星域航图与双向星门</b>：顶部 <code>星图</code> 打开全屏节点航图，选择目标星域后 0.8s 白闪跃迁；两个星域整组显隐、坐标归零，内存只驻留当前星域。灯塔星区有星门 α-00、赫利俄斯有星门 Ω-01，靠近任一星门 20 单位内出现「星门」按钮直接双向跃迁，无需开星图。赫利俄斯星系含恒星「赫利俄斯 A」（硬边条纹日面 + 双层日冕 + 八道光芒）、三颗公转行星、采矿前哨与小行星带；也可用 <code>?sector=helios</code> 直达</li>
+      <li><b>世界据点 · 委托闭环</b>：敌机不再凭空刷波，而是 3 支固定巡逻队（灯塔「碎星掠袭队」、赫利俄斯「赤炉封锁哨」「环带劫掠群」）带封锁信标常驻巡航，雷达橙点与 3D 菱形标记定位；靠近 <code>24</code> 单位进入警报态，摧毁全部敌机与核心即结束，脱离 <code>48</code> 单位持续 6 秒则撤离。靠近灯塔空间站点「停靠」打开委托板与补给：接委托 → 清据点自动结算 <code>CR</code> → 修船 / 火控校准 / 齐射装填。自动瞄准、受击闪白、血条、爆破碎片与三类材料掉落全保留，进度本地保存</li>
     </ul>
     <div class="debugTitle">镜头焦点 · 调试选项</div>
     <div id="focus">
@@ -397,7 +417,7 @@
         <span class="dot"></span><b>灯塔星区</b><small>安全 · 母港</small>
       </button>
       <button class="mapNode danger" data-s="helios" style="left:72%;top:32%">
-        <span class="dot"></span><b>赫利俄斯星系</b><small>警报 · 恒星系</small>
+        <span class="dot"></span><b>赫利俄斯星系</b><small>据点 · 恒星系</small>
       </button>
     </div>
     <div class="mapInfo panel">
@@ -409,6 +429,16 @@
   </div>
 </div>
 <div id="warpFlash"></div>
+<div id="portPanel">
+  <div class="card panel">
+    <div class="head"><b>灯塔星港 · 委托与补给</b><em>CR <span id="portCr">0</span></em>
+      <button class="btn" id="portClose">关闭</button></div>
+    <h4>委托板</h4><div id="questList"></div>
+    <h4>舰船补给</h4><div id="shopList"></div>
+    <div class="foot"><button class="btn" id="dockNow">对接停机坪</button>
+      <button class="btn on" id="portLaunch">出航</button></div>
+  </div>
+</div>
 
 <div id="loading">LOADING CEL VOYAGE<span class="blink">_</span></div>
 <script>
@@ -1318,6 +1348,7 @@ buildStation(); buildShip(); buildWarships(); buildDebris();
 // === 第二星域「赫利俄斯恒星系」：恒星 + 公转行星 + 星门 + 前哨 ===
 const HELIOS_CENTER=new THREE.Vector3(0,10,-88);
 const GATE_POS=new THREE.Vector3(20,0,14);
+const GATE_ALPHA_POS=new THREE.Vector3(52,4,26);
 let sectorBGroup, heliosSun, heliosRays, heliosGateRing, heliosOutpost;
 let heliosCorona=[], heliosPlanets=[], heliosPatrols=[];
 function stripeTex(bands, extra){
@@ -1375,7 +1406,7 @@ function buildHeliosSector(){
         new THREE.MeshBasicMaterial({color:0xffd166,transparent:true,opacity:.75,side:THREE.DoubleSide,fog:false}));
       pr.rotation.x=-Math.PI/2+.32; pl.add(pr);
     }
-    heliosPlanets.push({holder,speed:d.speed,phase:i*2.1,orb:d.orb,mesh:pl});
+    heliosPlanets.push({holder,speed:d.speed,phase:i*2.1,orb:d.orb,r:d.r,mesh:pl});
   });
   const gb=new VoxelBuilder();
   for(let i=0;i<12;i++){
@@ -1390,6 +1421,11 @@ function buildHeliosSector(){
   heliosGateRing=new THREE.Mesh(new THREE.RingGeometry(4.3,4.8,24),
     new THREE.MeshBasicMaterial({color:P.glow,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,fog:false}));
   heliosGateRing.position.copy(GATE_POS).add(new THREE.Vector3(0,5.6,0)); sectorBGroup.add(heliosGateRing);
+  // 灯塔星区的对向星门 α-00：与 Ω-01 双向跃迁
+  const gateA=new THREE.Group(); gb.build(gateA); gateA.position.copy(GATE_ALPHA_POS); world.add(gateA);
+  const gateARing=new THREE.Mesh(new THREE.RingGeometry(4.3,4.8,24),
+    new THREE.MeshBasicMaterial({color:P.warn,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false,fog:false}));
+  gateARing.position.copy(GATE_ALPHA_POS).add(new THREE.Vector3(0,5.6,0)); world.add(gateARing);
   const ob=new VoxelBuilder();
   ob.add(0,0,0,7.2,1.0,5.4,0x3a4878,{tier:'major'});
   ob.add(0,.9,0,3.4,2.0,3.0,0x4a5a8c,{tier:'major'});
@@ -1440,7 +1476,7 @@ const SCALE_PRESETS = {
     ship:.85, crewNet:1.224, planetPos:[-19,-2,-24], planetR:6.4, planetScale:1,
     stationPos:[5,2,-15], stationScale:.68, giantPos:[-54,20,-80], giantScale:1,
     lavaPos:[58,-16,-92], lavaScale:1, warshipPos:[34,8,-48], warshipScale:1,
-    softLimit:105, hardLimit:135, radarRange:135, outline:1, fov:68, returnPos:[2,0,-4],
+    softLimit:150, hardLimit:190, radarRange:190, outline:1, fov:68, returnPos:[2,0,-4],
     focus:{
       ship:{dist:27,pitch:.52,yaw:.28,title:'PICO-07 轻型探索艇',desc:'粗黑轮廓 / 3 阶硬边明暗 / 硬高光贴片'},
       station:{dist:25,pitch:.42,yaw:.28,title:'「灯塔」轨道空间站',desc:'分级描边 / 像素太阳能板 / 旋转居住环'},
@@ -1457,7 +1493,7 @@ const SCALE_PRESETS = {
     ship:1.36, crewNet:.65, planetPos:[-34,-12,-50], planetR:17, planetScale:2.65,
     stationPos:[14,9,-40], stationScale:2.35, giantPos:[-88,34,-124], giantScale:2.0,
     lavaPos:[92,-24,-128], lavaScale:1.8, warshipPos:[56,12,-78], warshipScale:1.8,
-    softLimit:145, hardLimit:185, radarRange:185, outline:.68, fov:70, returnPos:[14,9,-24],
+    softLimit:220, hardLimit:275, radarRange:260, outline:.68, fov:70, returnPos:[14,9,-24],
     focus:{
       ship:{dist:24,pitch:.34,yaw:-.18,title:'PICO-07 · 巨物尺度同框',desc:'飞船 1.6× · 行星弧面与空间站分居两侧压入画面'},
       station:{dist:52,pitch:.08,yaw:.38,title:'「灯塔」轨道空间站 · 仰视',desc:'主体放大 3.5× · 低角度仰视桁架与居住环'},
@@ -1638,16 +1674,11 @@ let SOFT_LIMIT=105, HARD_LIMIT=135;
 const RETURN_POS=new THREE.Vector3(2,0,-4);
 const returnBtn=document.getElementById('returnBtn'), edgeWarnEl=document.getElementById('edgeWarn');
 let returnTimer=0, edgeWarned=false, navTarget=null, navActive=false;
-dockBtn.addEventListener('pointerdown',e=>{
-  e.stopPropagation(); audioInit(); sfx.click();
-  dockTimer=1.15; docked=true; dockCelebrate=3.2; returnTimer=0; navActive=false; navTarget=null;
-  edgeWarned=false; edgeWarnEl.classList.remove('show');
-  input.x=input.y=input.boost=0; knob.style.transform='';
-  boostBtn.classList.remove('on');
-  showToast('正在对接「灯塔」停机坪…');
-});
+dockBtn.addEventListener('pointerdown',e=>{ e.stopPropagation(); audioInit(); openPort(); });
 returnBtn.addEventListener('pointerdown',e=>{
   e.stopPropagation(); audioInit(); sfx.nav();
+  const gate=sectorId==='helios'?GATE_POS:GATE_ALPHA_POS;
+  if(shipPos.distanceTo(gate)<20){ startWarp(sectorId==='helios'?'lighthouse':'helios'); return; }
   if(sectorId==='helios'){ startWarp('lighthouse'); return; }
   returnTimer=2.4; dockTimer=0; docked=false; dockCelebrate=0; navActive=false; navTarget=null;
   input.x=input.y=input.boost=0; knob.style.transform='';
@@ -1697,6 +1728,17 @@ function drawRadar(){
     }
     radarHits.push({x:px,y:py,lm});
   }
+  OUTPOSTS.forEach((o,i)=>{
+    if(o.sector!==sectorId||outpostState[i].cleared) return;
+    const dx=o.pos.x-shipPos.x, dz=o.pos.z-shipPos.z;
+    const u=dx*cos-dz*sin, v=-dx*sin-dz*cos;
+    const d=Math.hypot(u,v)||1, sc=Math.min(1,RADAR_RANGE/d);
+    const px=cx+u*sc*k, py=cy-v*sc*k;
+    rctx.fillStyle='#ff7b3d'; rctx.strokeStyle='#0B0C1C'; rctx.lineWidth=1.5;
+    rctx.beginPath(); rctx.moveTo(px,py-5); rctx.lineTo(px+5,py);
+    rctx.lineTo(px,py+5); rctx.lineTo(px-5,py); rctx.closePath(); rctx.fill(); rctx.stroke();
+    radarHits.push({x:px,y:py,lm:{n:o.name,s:'!',p:o.pos.clone(),c:'#ff7b3d'}});
+  });
   if(combatActive){
     for(const e of enemies){
       if(!e.alive) continue;
@@ -1740,7 +1782,7 @@ const SECTORS={
   lighthouse:{
     name:'灯塔星区', bg:P.bg, fog:P.fog,
     desc:'星港母星区。PICO-07 探索艇、灯塔空间站、苍蓝 Ⅳ 与战列舰编队在此巡航。',
-    meta:'星域地标：灯塔星港 / 苍蓝 Ⅳ / 赫利俄斯 / 赤炉 / 阿卡迪亚',
+    meta:'星域地标：灯塔星港 / 苍蓝 Ⅳ / 赫利俄斯 / 赤炉 / 星门 α-00',
     soft:()=>S.softLimit, hard:()=>S.hardLimit, radar:()=>S.radarRange,
     returnPos:()=>new THREE.Vector3(...S.returnPos), spawn:()=>new THREE.Vector3(0,0,4),
     cam:()=>({yaw:.28,pitch:.34,dist:24}),
@@ -1750,7 +1792,7 @@ const SECTORS={
       {n:'苍蓝Ⅳ',s:'P',p:PLANET_POS,c:'#6FD3FF'},
       {n:'赫利俄斯',s:'G',p:GIANT_POS,c:'#FFD166'},
       {n:'赤炉',s:'L',p:LAVA_POS,c:'#FF7B3D'},
-      {n:'阿卡迪亚',s:'W',p:WARSHIP_POS,c:'#FFF6E8'}
+      {n:'星门α',s:'α',p:GATE_ALPHA_POS,c:'#FF9F43'}
     ],
     focusPoints:()=>({
       ship:()=>shipPos, station:()=>STATION_POS, pad:()=>PAD_POS,
@@ -1763,7 +1805,7 @@ const SECTORS={
     name:'赫利俄斯星系', bg:0x1a1030, fog:0x2a1846,
     desc:'恒星「赫利俄斯 A」与三颗公转行星构成的恒星系，含跃迁星门与采矿前哨。',
     meta:'星域地标：恒星 / 熔炉 b / 蔚蓝 c / 环带 d / 星门 Ω-01',
-    soft:()=>145, hard:()=>185, radar:()=>185,
+    soft:()=>220, hard:()=>275, radar:()=>260,
     returnPos:()=>GATE_POS, spawn:()=>new THREE.Vector3(14,0,24),
     cam:()=>({yaw:.12,pitch:.18,dist:20}),
     focus:()=>HELIOS_FOCUS, chips:HELIOS_CHIPS,
@@ -1800,7 +1842,7 @@ function rebuildFocusChips(list){
 }
 function applySector(id, silent=false){
   const cfg=SECTORS[id]; if(!cfg) return;
-  endCombat(); combatCooldown=0;
+  endCombat();
   sectorId=id; mapSel=id;
   world.visible=id==='lighthouse';
   sectorBGroup.visible=id==='helios';
@@ -1820,16 +1862,15 @@ function applySector(id, silent=false){
   edgeWarnEl.classList.remove('show'); boostBtn.classList.remove('on');
   input.x=input.y=input.boost=0; knob.style.transform='';
   const c=cfg.cam(); camYaw=c.yaw; camPitch=c.pitch; camDist=c.dist;
-  document.getElementById('dstLabel').textContent=id==='helios'?'距星门':'距空间站';
-  returnBtn.innerHTML=id==='helios'?'星门<small>返航</small>':'返航<small>星港</small>';
+  document.getElementById('dstLabel').textContent='距星门';
+  returnBtn.innerHTML=id==='helios'?'星门<small>返航</small>':'星门<small>跃迁</small>';
   document.getElementById('brand').querySelector('.s').textContent=
-    '当前星域 · '+cfg.name+' / '+(id==='helios'?'警报':'安全');
+    '当前星域 · '+cfg.name+' / 探索';
   scaleBtn.disabled=id!=='lighthouse';
   scaleBtn.textContent=id==='lighthouse'?(scaleMode==='mega'?'比例 巨物':'比例 英雄'):'比例 —';
   syncMapUI();
   setFocus('ship');
-  if(id==='helios') startWave(1);
-  else if(!silent) showToast('星门跃迁完成 · 已进入'+cfg.name);
+  if(!silent) showToast('星门跃迁完成 · 已进入'+cfg.name);
 }
 const starMap=document.getElementById('starMap'), mapBtn=document.getElementById('mapBtn');
 const mapClose=document.getElementById('mapClose'), warpBtn=document.getElementById('warpBtn');
@@ -1837,7 +1878,7 @@ const warpFlash=document.getElementById('warpFlash');
 function syncMapUI(){
   const cfg=SECTORS[mapSel];
   document.getElementById('mapName').textContent=cfg.name;
-  document.getElementById('mapDanger').textContent='危险度 · '+(mapSel==='helios'?'警报':'安全');
+  document.getElementById('mapDanger').textContent='危险度 · '+(mapSel==='helios'?'据点':'安全');
   document.getElementById('mapDesc').textContent=cfg.desc;
   document.getElementById('mapMeta').textContent=cfg.meta;
   starMap.querySelectorAll('.mapNode').forEach(el=>{
@@ -1888,8 +1929,19 @@ renderer.domElement.addEventListener('wheel',e=>{ camDist=THREE.MathUtils.clamp(
 addEventListener('keydown',e=>{ keys[e.code]=true; if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup',e=>{ keys[e.code]=false; });
 
-// === 警报态战斗：同图触发，土豆兄弟式自动火控（无需准星） ===
+// === 世界据点战斗：固定巡逻队驻留，警戒半径触发，自动火控（无需准星） ===
 const COMBAT_RANGE=26, ENEMY_MAX=20, BULLET_MAX=40, EBULLET_MAX=16, ORE_MAX=60;
+const OUTPOSTS=[
+  {id:'raider',sector:'lighthouse',name:'碎星掠袭队',pos:new THREE.Vector3(70,8,-30),count:3,kind:'raider',reward:120,mat:0,quest:'清剿「碎星掠袭队」'},
+  {id:'forge', sector:'helios',    name:'赤炉封锁哨',pos:new THREE.Vector3(-42,3,-48),count:4,kind:'escort',reward:180,mat:2,quest:'摧毁「赤炉封锁哨」'},
+  {id:'ring',  sector:'helios',    name:'环带劫掠群',pos:new THREE.Vector3(48,6,-58),count:3,kind:'raider',reward:150,mat:1,quest:'清剿「环带劫掠群」'}
+];
+const outpostState=OUTPOSTS.map(()=>({cleared:false,cd:0,quest:0}));
+const outpostMarkers=OUTPOSTS.map(o=>{
+  const m=new THREE.Mesh(new THREE.OctahedronGeometry(1.5,0),
+    new THREE.MeshBasicMaterial({color:0xff7b3d,wireframe:true,fog:false}));
+  m.position.copy(o.pos); scene.add(m); return m;
+});
 const Y_AXIS=new THREE.Vector3(0,1,0), Z_AXIS=new THREE.Vector3(0,0,1);
 const combatRoot=new THREE.Group(); scene.add(combatRoot);
 function zeroMatrix(){
@@ -1928,7 +1980,8 @@ const MATS=[
   {n:'能量晶核',cls:'core', cr:25, w:28, col:0x7cf0d0, e:0x4ad8c0},
   {n:'星尘矿',  cls:'dust', cr:50, w:10, col:0x3ce6f5, e:0x3ce6f5}
 ];
-const ORE_POOL=20, DEBRIS_MAX=160, RING_MAX=10, FIRE_CD=.45, BULLET_DMG=16;
+const ORE_POOL=20, DEBRIS_MAX=160, RING_MAX=10, BULLET_DMG=16;
+const fireInterval=()=>.45*Math.pow(.85,fireLvl), salvoCdMax=()=>8-2*salvoLvl;
 const oreMeshes=MATS.map(m=>{
   const im=new THREE.InstancedMesh(UNIT,celMaterial(m.col,{emissive:m.e,emissiveIntensity:.65,spec:false,rim:false}),ORE_POOL);
   im.frustumCulled=false; combatRoot.add(im); return im;
@@ -1952,7 +2005,7 @@ lockRing.visible=false; combatRoot.add(lockRing);
 
 const enemies=Array.from({length:ENEMY_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),hp:30,maxHp:30,speed:7,orbit:0,fireCd:0,stun:0,phase:0,yaw:0,
-  flash:0,flashOn:false
+  flash:0,flashOn:false,outpost:-1,role:'raider'
 }));
 const bullets=Array.from({length:BULLET_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),target:-1,life:0
@@ -1966,10 +2019,25 @@ const debris=Array.from({length:DEBRIS_MAX},()=>({
 }));
 const ringFx=Array.from({length:RING_MAX},()=>({alive:false,life:0,pos:new THREE.Vector3()}));
 
-let combatActive=false, combatCooldown=0, wave=0, hitFlashTimer=0, lootFeedTimer=0;
+let combatActive=false, activeOutpost=-1, lostSight=0, hitFlashTimer=0, lootFeedTimer=0;
 let hull=100, maxHull=100, invuln=0, skillCd=0;
-let fireCd=0, scanCd=0, lockIdx=-1, spawnQueue=0, spawnCd=0, waveClearCd=0;
-let credits=0; try{ credits=Math.max(0,parseInt(localStorage.getItem('pico_voyager_credits')||'0',10)||0); }catch(e){}
+let fireCd=0, scanCd=0, lockIdx=-1;
+let credits=0, fireLvl=0, salvoLvl=0;
+try{
+  const sv=JSON.parse(localStorage.getItem('pico_voyager_save')||'null');
+  if(sv){
+    credits=Math.max(0,sv.credits|0); fireLvl=Math.min(3,Math.max(0,sv.fireLvl|0));
+    salvoLvl=Math.min(2,Math.max(0,sv.salvoLvl|0));
+    if(Array.isArray(sv.quests)) sv.quests.forEach((q,i)=>{
+      if(outpostState[i]&&[0,1,2].includes(q)) outpostState[i].quest=q;
+    });
+  } else credits=Math.max(0,parseInt(localStorage.getItem('pico_voyager_credits')||'0',10)||0);
+}catch(e){}
+function saveProgress(){
+  try{ localStorage.setItem('pico_voyager_save',JSON.stringify({
+    credits,fireLvl,salvoLvl,quests:outpostState.map(o=>o.quest)
+  })); }catch(e){}
+}
 const matCount=[0,0,0];
 const cvPos=new THREE.Vector3(), cvDir=new THREE.Vector3(), cvPerp=new THREE.Vector3(), cvRight=new THREE.Vector3(), cvProj=new THREE.Vector3();
 sfx.shot=()=>tone(880,.05,'square',.022,0,520);
@@ -2007,17 +2075,17 @@ function showLootFeed(m){
 }
 function syncHUD(){
   const hp=Math.ceil(hull), pct=Math.max(0,Math.round(hull/maxHull*100));
-  const key=hp+'|'+pct+'|'+wave+'|'+credits+'|'+matCount.join(',');
+  const key=hp+'|'+pct+'|'+activeOutpost+'|'+credits+'|'+matCount.join(',');
   if(key===lastHudKey) return;
   lastHudKey=key;
   hpNumEl.textContent=hp+'/'+maxHull;
   hpFillEl.style.transform='scaleX('+(pct/100)+')';
   hpFillEl.classList.toggle('low',pct<35);
-  waveBadgeEl.textContent='警报 W'+wave;
+  waveBadgeEl.textContent=activeOutpost>=0?('交战 · '+OUTPOSTS[activeOutpost].name):'探索';
   creditTxtEl.textContent=credits.toLocaleString('en-US');
   for(let i=0;i<3;i++) cntEls[i].textContent=String(matCount[i]);
 }
-function hideAllCombat(){
+function hideAllCombat(keepLoot=false){
   for(let i=0;i<ENEMY_MAX;i++){
     zeroMatrix();
     for(const m of enemyMeshes) m.setMatrixAt(i,_m4);
@@ -2025,8 +2093,6 @@ function hideAllCombat(){
   }
   for(let i=0;i<BULLET_MAX;i++) bulletMesh.setMatrixAt(i,zeroMatrix());
   for(let i=0;i<EBULLET_MAX;i++) ebulletMesh.setMatrixAt(i,zeroMatrix());
-  for(const m of oreMeshes) for(let i=0;i<ORE_POOL;i++) m.setMatrixAt(i,zeroMatrix());
-  for(let i=0;i<DEBRIS_MAX;i++) debrisMesh.setMatrixAt(i,zeroMatrix());
   for(let i=0;i<ENEMY_MAX;i++){
     enemies[i].flash=0; enemies[i].flashOn=false;
     for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(i,FLASH_WHITE);
@@ -2035,29 +2101,55 @@ function hideAllCombat(){
   enemyOutline.instanceMatrix.needsUpdate=true;
   hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
   bulletMesh.instanceMatrix.needsUpdate=true; ebulletMesh.instanceMatrix.needsUpdate=true;
-  oreMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);
-  debrisMesh.instanceMatrix.needsUpdate=true;
-  blastRings.forEach(r=>r.visible=false);
+  if(!keepLoot){
+    for(const m of oreMeshes) for(let i=0;i<ORE_POOL;i++) m.setMatrixAt(i,zeroMatrix());
+    for(let i=0;i<DEBRIS_MAX;i++) debrisMesh.setMatrixAt(i,zeroMatrix());
+    oreMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);
+    debrisMesh.instanceMatrix.needsUpdate=true;
+    blastRings.forEach(r=>r.visible=false);
+  }
   lockRing.visible=false;
 }
-function startWave(n){
-  wave=n; combatActive=true; spawnQueue=Math.min(6+n*2,ENEMY_MAX);
-  spawnCd=0; waveClearCd=0; lockIdx=-1; fireCd=0;
-  hull=Math.min(maxHull,Math.max(hull,n===1?maxHull:hull+20));
+function activateOutpost(idx){
+  const o=OUTPOSTS[idx]; if(!o||combatActive||outpostState[idx].cleared) return;
+  combatActive=true; activeOutpost=idx; lostSight=0; lockIdx=-1; fireCd=0;
+  const total=o.count+1;
+  for(let k=0;k<total;k++){
+    const slot=enemies.findIndex(x=>!x.alive); if(slot<0) break;
+    const e=enemies[slot], core=(k===o.count), a=k/o.count*Math.PI*2;
+    e.alive=true; e.outpost=idx; e.role=core?'core':o.kind;
+    e.pos.copy(o.pos);
+    if(!core){ e.pos.x+=Math.cos(a)*7; e.pos.z+=Math.sin(a)*7; e.pos.y+=(Math.random()-.5)*2; }
+    e.hp=e.maxHp=core?110:(o.kind==='escort'?68:42);
+    e.speed=core?0:(o.kind==='escort'?5.2:7.2);
+    e.fireCd=core?2.2:(1.4+Math.random()*1.2);
+    e.stun=0; e.phase=Math.random()*6.28; e.orbit=Math.random()<.5?1:-1;
+    e.yaw=0; e.flash=0; e.flashOn=false;
+    for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(slot,FLASH_WHITE);
+  }
+  enemyMeshes.forEach(m=>m.instanceColor.needsUpdate=true);
   skillBtn.classList.add('show'); vitalsEl.classList.add('alert'); captionEl.classList.add('hide');
-  alertBtn.classList.add('on'); alertBtn.textContent='警报 中';
+  alertBtn.classList.add('on'); alertBtn.textContent='解除';
   setFocus('ship'); syncHUD();
-  sfx.warn(); showToast(n>1?('第 '+wave+' 波来袭 · 继续清剿收集材料'):'警报星域 · 自动火控已接管，击毁敌机拾取材料');
+  sfx.warn(); showToast('接敌 · '+o.name+'（'+total+' 目标）· 自动火控已接管');
 }
-function endCombat(){
-  combatActive=false; wave=0; spawnQueue=0; skillCd=0; invuln=0;
-  enemies.forEach(e=>e.alive=false); bullets.forEach(b=>b.alive=false);
-  ebullets.forEach(b=>b.alive=false); ores.forEach(o=>o.alive=false);
-  debris.forEach(d=>d.alive=false); ringFx.forEach(r=>r.alive=false);
+function endCombat(keepLoot=false){
+  combatActive=false; activeOutpost=-1; lostSight=0; skillCd=0; invuln=0;
+  enemies.forEach(e=>{e.alive=false; e.outpost=-1;}); bullets.forEach(b=>b.alive=false);
+  ebullets.forEach(b=>b.alive=false);
+  if(!keepLoot){ ores.forEach(o=>o.alive=false); debris.forEach(d=>d.alive=false); ringFx.forEach(r=>r.alive=false); }
   skillBtn.classList.remove('show'); vitalsEl.classList.remove('alert');
   captionEl.classList.remove('hide'); lootFeedEl.classList.remove('show');
   alertBtn.classList.remove('on'); alertBtn.textContent='警报';
-  hideAllCombat(); syncHUD();
+  hideAllCombat(keepLoot); syncHUD();
+}
+function completeOutpost(idx){
+  const o=OUTPOSTS[idx], st=outpostState[idx];
+  st.cleared=true; st.cd=80;
+  let reward=0;
+  if(st.quest===1){ st.quest=2; reward=o.reward; credits+=reward; saveProgress(); }
+  endCombat(true); sfx.dock();
+  showToast(reward>0?('据点已肃清 · 委托交付 +'+reward+' CR'):('据点已肃清 · 回港接取委托可获 '+o.reward+' CR'));
 }
 function spawnDebris(pos){
   for(let k=0;k<12;k++){
@@ -2086,6 +2178,11 @@ function spawnOre(pos){
 function killEnemy(i){
   const e=enemies[i];
   e.alive=false; spawnDebris(e.pos); spawnRing(e.pos); spawnOre(e.pos);
+  if(e.role==='core') for(let k=0;k<2;k++){
+    const o=ores.find(x=>!x.alive); if(!o) break;
+    o.alive=true; o.type=2; o.life=16; o.pos.copy(e.pos);
+    o.vel.set((Math.random()-.5)*5,2+Math.random(),(Math.random()-.5)*5);
+  }
   sfx.blast();
 }
 function hurtPlayer(dmg){
@@ -2098,7 +2195,7 @@ function hurtPlayer(dmg){
 }
 function fireSalvo(){
   if(!combatActive||skillCd>0) return;
-  skillCd=8;
+  skillCd=salvoCdMax();
   const targets=enemies.map((e,i)=>({e,i})).filter(o=>o.e.alive&&o.e.pos.distanceTo(shipPos)<COMBAT_RANGE+8);
   let count=0;
   for(let k=0;k<8;k++){
@@ -2113,39 +2210,149 @@ function fireSalvo(){
 }
 alertBtn.addEventListener('click',()=>{
   audioInit(); sfx.click();
-  if(combatActive){ endCombat(); combatCooldown=25; showToast('已解除警报 · 进入巡航模式'); }
-  else { combatCooldown=0; startWave(1); }
+  if(combatActive){ endCombat(); showToast('已脱离交战 · 据点巡逻队返回巡航'); return; }
+  let best=-1, bd=1e9;
+  OUTPOSTS.forEach((o,i)=>{
+    if(o.sector!==sectorId||outpostState[i].cleared) return;
+    const d=shipPos.distanceTo(o.pos); if(d<bd){ bd=d; best=i; }
+  });
+  if(best<0) showToast('当前星域暂无活跃据点 · 跃迁或等待重整');
+  else activateOutpost(best);
 });
 skillBtn.addEventListener('pointerdown',e=>{ e.stopPropagation(); audioInit(); fireSalvo(); });
 hideAllCombat(); syncHUD();
 
-function updateCombat(dt,t){
-  if(!combatActive){
-    // 灯塔星区：飞近「阿卡迪亚」战舰触发局部警报，不切换星域
-    if(sectorId==='lighthouse'&&!combatCooldown&&shipPos.distanceTo(WARSHIP_POS)<26){
-      combatCooldown=30; startWave(1);
+// === 灯塔星港：委托板 + 信用点补给 ===
+const portPanel=document.getElementById('portPanel');
+const questList=document.getElementById('questList'), shopList=document.getElementById('shopList');
+function openPort(){
+  if(combatActive){ showToast('交战中无法进入港口 · 请先脱离据点'); return; }
+  audioInit(); sfx.click(); renderPort(); portPanel.classList.add('show');
+}
+function closePort(){ portPanel.classList.remove('show'); }
+function renderPort(){
+  document.getElementById('portCr').textContent=credits.toLocaleString('en-US');
+  questList.textContent='';
+  OUTPOSTS.forEach((o,i)=>{
+    const st=outpostState[i], item=document.createElement('div');
+    item.className='item'+(st.quest===2?' done':'');
+    const txt=document.createElement('div'); txt.className='txt';
+    const b=document.createElement('b'), s=document.createElement('small');
+    b.textContent=o.quest;
+    s.textContent=(o.sector==='lighthouse'?'灯塔星区':'赫利俄斯星系')+' · 奖励 '+o.reward+' CR'+
+      (st.quest===1?' · 已接取':(st.cleared?' · 据点重整中':''));
+    txt.appendChild(b); txt.appendChild(s);
+    const btn=document.createElement('button'); btn.className='btn';
+    if(st.quest===1){ btn.textContent='进行中'; btn.disabled=true; }
+    else{
+      btn.textContent=st.quest===2?'再次接取':'接取';
+      btn.addEventListener('click',()=>{
+        sfx.click(); st.quest=1; saveProgress(); renderPort();
+        showToast('已接取委托 · '+o.quest);
+      });
     }
-    if(combatCooldown>0) combatCooldown-=dt;
+    item.appendChild(txt); item.appendChild(btn); questList.appendChild(item);
+  });
+  shopList.textContent='';
+  const repairCost=Math.max(0,Math.ceil((maxHull-hull)*2));
+  const items=[
+    {t:'紧急修船',d:'修复全部船体 · 每点 2 CR',cost:repairCost,ok:repairCost>0&&credits>=repairCost,
+     act:()=>{ hull=maxHull; }},
+    {t:'火控校准 Lv.'+fireLvl+'/3',d:'自动火炮射速 +15% / 级',cost:80,ok:fireLvl<3&&credits>=80,
+     act:()=>{ fireLvl++; }},
+    {t:'齐射装填 Lv.'+salvoLvl+'/2',d:'齐射冷却 8s → 6s',cost:60,ok:salvoLvl<2&&credits>=60,
+     act:()=>{ salvoLvl++; }}
+  ];
+  items.forEach(it=>{
+    const row=document.createElement('div'); row.className='item';
+    const txt=document.createElement('div'); txt.className='txt';
+    const b=document.createElement('b'), s=document.createElement('small');
+    b.textContent=it.t; s.textContent=it.d; txt.appendChild(b); txt.appendChild(s);
+    const btn=document.createElement('button'); btn.className='btn';
+    btn.textContent=it.ok?it.cost+' CR':(it.cost===0?'满船体':'CR 不足');
+    btn.disabled=!it.ok;
+    btn.addEventListener('click',()=>{
+      audioInit(); sfx.pick(); credits-=it.cost; it.act(); saveProgress(); syncHUD(); renderPort();
+    });
+    row.appendChild(txt); row.appendChild(btn); shopList.appendChild(row);
+  });
+}
+document.getElementById('portClose').addEventListener('click',()=>{ sfx.click(); closePort(); });
+document.getElementById('portLaunch').addEventListener('click',()=>{ sfx.click(); closePort(); });
+document.getElementById('dockNow').addEventListener('click',()=>{
+  sfx.click(); closePort(); dockTimer=1.15; docked=true; dockCelebrate=3.2; returnTimer=0;
+  navActive=false; navTarget=null; edgeWarned=false; edgeWarnEl.classList.remove('show');
+  input.x=input.y=input.boost=0; knob.style.transform=''; boostBtn.classList.remove('on');
+  showToast('正在对接「灯塔」停机坪…');
+});
+
+function updateLootFx(dt,t){
+  for(let i=0;i<DEBRIS_MAX;i++){
+    const d=debris[i]; if(!d.alive){ debrisMesh.setMatrixAt(i,zeroMatrix()); continue; }
+    d.life-=dt;
+    if(d.life<=0){ d.alive=false; debrisMesh.setMatrixAt(i,zeroMatrix()); continue; }
+    d.vel.multiplyScalar(Math.max(0,1-dt*2.4)); d.vel.y-=8*dt;
+    d.pos.addScaledVector(d.vel,dt); d.rot+=d.spin*dt;
+    const s=d.size*(d.life/d.maxLife);
+    _m4.compose(d.pos,_q.setFromAxisAngle(Y_AXIS,d.rot),_s.set(s,s,s));
+    debrisMesh.setMatrixAt(i,_m4);
+  }
+  for(let i=0;i<RING_MAX;i++){
+    const f=ringFx[i], r=blastRings[i];
+    if(!f.alive){ r.visible=false; continue; }
+    f.life-=dt;
+    if(f.life<=0){ f.alive=false; r.visible=false; continue; }
+    const k=1-f.life/.42;
+    r.visible=true; r.position.copy(f.pos); r.quaternion.copy(camera.quaternion);
+    r.scale.setScalar(.4+k*3.4); r.material.opacity=(1-k)*.9;
+  }
+  const oreCounts=[0,0,0];
+  for(let i=0;i<ORE_MAX;i++){
+    const o=ores[i]; if(!o.alive) continue;
+    o.life-=dt;
+    if(o.vel.lengthSq()>.01){ o.pos.addScaledVector(o.vel,dt); o.vel.multiplyScalar(Math.max(0,1-dt*3)); }
+    cvDir.subVectors(shipPos,o.pos); const d=cvDir.length();
+    if(d<7.5) o.pos.addScaledVector(cvDir,Math.min(1,dt*(4+(7.5-d)*.8)));
+    if(d<1.9){
+      o.alive=false;
+      const m=MATS[o.type];
+      credits+=m.cr; matCount[o.type]++; saveProgress();
+      floatText('+'+m.cr+' CR',o.pos,m.cls); showLootFeed(m); sfx.pick();
+      continue;
+    }
+    if(o.life<=0){ o.alive=false; continue; }
+    const idx=oreCounts[o.type]++;
+    if(idx<ORE_POOL){
+      const sz=o.type===0?.34:(o.type===1?.42:.38);
+      _m4.compose(o.pos,_q.setFromAxisAngle(Y_AXIS,t*2+i),_s.set(sz,sz*1.4,sz));
+      oreMeshes[o.type].setMatrixAt(idx,_m4);
+    }
+  }
+  for(let k=0;k<3;k++){
+    for(let i=oreCounts[k];i<ORE_POOL;i++) oreMeshes[k].setMatrixAt(i,zeroMatrix());
+    oreMeshes[k].instanceMatrix.needsUpdate=true;
+  }
+  debrisMesh.instanceMatrix.needsUpdate=true;
+}
+function updateCombat(dt,t){
+  for(let i=0;i<OUTPOSTS.length;i++){
+    const o=OUTPOSTS[i], st=outpostState[i];
+    outpostMarkers[i].visible=o.sector===sectorId&&!st.cleared&&!combatActive;
+    outpostMarkers[i].rotation.y=t*.8; outpostMarkers[i].position.y=o.pos.y+Math.sin(t*2+i)*.4;
+    if(st.cleared){ st.cd-=dt; if(st.cd<=0){ st.cleared=false; st.cd=0; } }
+  }
+  if(!combatActive){
+    for(let i=0;i<OUTPOSTS.length;i++){
+      const o=OUTPOSTS[i];
+      if(o.sector===sectorId&&!outpostState[i].cleared&&shipPos.distanceTo(o.pos)<24){
+        activateOutpost(i); break;
+      }
+    }
+    if(ores.some(o=>o.alive)||debris.some(d=>d.alive)||ringFx.some(r=>r.alive)) updateLootFx(dt,t);
     return;
   }
   if(invuln>0) invuln-=dt;
   if(skillCd>0) skillCd-=dt;
-  if(spawnQueue>0){
-    spawnCd-=dt;
-    if(spawnCd<=0){
-      const idx=enemies.findIndex(x=>!x.alive), e=enemies[idx];
-      if(e){
-        const a=camYaw+Math.PI+(Math.random()-.5)*2.2, r=32+Math.random()*10;
-        e.alive=true; e.pos.set(shipPos.x+Math.sin(a)*r,shipPos.y+(Math.random()-.5)*6,shipPos.z+Math.cos(a)*r);
-        e.hp=e.maxHp=26+wave*5; e.speed=6.5+Math.min(3,wave*.45);
-        e.fireCd=1.6+Math.random()*1.2; e.stun=0; e.phase=Math.random()*6.28; e.orbit=Math.random()<.5?1:-1;
-        e.flash=0; e.flashOn=false;
-        for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(idx,FLASH_WHITE);
-        enemyMeshes.forEach(m=>m.instanceColor.needsUpdate=true);
-      }
-      spawnQueue--; spawnCd=.36;
-    }
-  }
   // 每 0.2 秒扫描射程内最近目标
   scanCd-=dt;
   if(scanCd<=0){
@@ -2159,7 +2366,7 @@ function updateCombat(dt,t){
   // 自动普攻：进射程即开火，无需准星
   fireCd-=dt;
   if(fireCd<=0&&lockIdx>=0&&enemies[lockIdx].alive){
-    fireCd=FIRE_CD;
+    fireCd=fireInterval();
     const bl=bullets.find(x=>!x.alive);
     if(bl){
       bl.alive=true; bl.pos.copy(shipPos).addScaledVector(fwd,-1.2); bl.target=lockIdx; bl.life=2.4;
@@ -2181,45 +2388,53 @@ function updateCombat(dt,t){
       e.flashOn=flashOn; enemyColorDirty=true;
       for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(i,flashOn?FLASH_COLORS[p]:FLASH_WHITE);
     }
+    const isCore=e.role==='core';
     if(e.stun>0) e.stun-=dt;
     else{
       cvDir.subVectors(shipPos,e.pos); const d=cvDir.length()||1;
-      cvDir.divideScalar(d); cvPerp.set(-cvDir.z,0,cvDir.x).multiplyScalar(e.orbit);
-      const radial=d>11?e.speed:(d<8?-2.2:.6);
-      e.pos.addScaledVector(cvDir,radial*dt);
-      e.pos.addScaledVector(cvPerp,(d>11?2.2:5.2)*dt);
-      e.pos.y+=(shipPos.y-e.pos.y)*Math.min(1,dt*1.8);
-      e.yaw=Math.atan2(-cvDir.x,-cvDir.z);
+      cvDir.divideScalar(d);
+      if(isCore){
+        e.yaw=Math.atan2(-cvDir.x,-cvDir.z);
+      }else{
+        cvPerp.set(-cvDir.z,0,cvDir.x).multiplyScalar(e.orbit);
+        const radial=d>11?e.speed:(d<8?-2.2:.6);
+        e.pos.addScaledVector(cvDir,radial*dt);
+        e.pos.addScaledVector(cvPerp,(d>11?2.2:5.2)*dt);
+        e.pos.y+=(shipPos.y-e.pos.y)*Math.min(1,dt*1.8);
+        e.yaw=Math.atan2(-cvDir.x,-cvDir.z);
+      }
       e.fireCd-=dt;
-      if(e.fireCd<=0&&d<22){
-        e.fireCd=2.5+Math.random()*1.2;
+      if(e.fireCd<=0&&d<(isCore?30:22)){
+        e.fireCd=isCore?(2.2+Math.random()*.8):(2.5+Math.random()*1.2);
         const eb=ebullets.find(x=>!x.alive);
         if(eb){ eb.alive=true; eb.pos.copy(e.pos); eb.life=3.2; eb.dir.subVectors(shipPos,e.pos).normalize(); }
       }
-      if(d<2.8){
+      if(!isCore&&d<2.8){
         hurtPlayer(9);
         e.hp-=24; e.flash=.08; if(e.hp<=0) killEnemy(i);
       }
     }
     if(e.alive){
+      const sz=isCore?1.8:1;
       _q.setFromAxisAngle(Y_AXIS,e.yaw);
       for(let p=0;p<ENEMY_PARTS.length;p++){
         const part=ENEMY_PARTS[p];
-        _v.set(part.p[0],part.p[1],part.p[2]).applyQuaternion(_q).add(e.pos);
-        _m4.compose(_v,_q,_s.set(part.s[0],part.s[1],part.s[2]));
+        _v.set(part.p[0],part.p[1],part.p[2]).applyQuaternion(_q).multiplyScalar(sz).add(e.pos);
+        _m4.compose(_v,_q,_s.set(part.s[0]*sz,part.s[1]*sz,part.s[2]*sz));
         enemyMeshes[p].setMatrixAt(i,_m4);
       }
-      _m4.compose(e.pos,_q,_s.set(1.0,.52,2.15));
+      _m4.compose(e.pos,_q,_s.set(1.0*sz,.52*sz,2.15*sz));
       enemyOutline.setMatrixAt(i,_m4);
-      // 血条始终面向相机，背景 1.9×0.22，前景按 hp 比例左对齐
+      // 血条始终面向相机，背景按核心/普通尺寸缩放，前景按 hp 比例左对齐
       _q.copy(camera.quaternion);
       cvRight.set(1,0,0).applyQuaternion(_q);
       cvDir.set(0,0,1).applyQuaternion(_q);
-      cvPos.copy(e.pos); cvPos.y+=1.65; cvPos.addScaledVector(cvDir,.06);
-      _m4.compose(cvPos,_q,_s.set(1.9,.22,.05)); hpBgMesh.setMatrixAt(i,_m4);
-      const ratio=Math.max(0,e.hp/e.maxHp), w=1.8*ratio;
+      const barW=isCore?2.8:1.9, fillW=barW-.1;
+      cvPos.copy(e.pos); cvPos.y+=(isCore?2.9:1.65); cvPos.addScaledVector(cvDir,.06);
+      _m4.compose(cvPos,_q,_s.set(barW,.22,.05)); hpBgMesh.setMatrixAt(i,_m4);
+      const ratio=Math.max(0,e.hp/e.maxHp), w=fillW*ratio;
       if(w>.01){
-        cvPos.addScaledVector(cvRight,-(1.8-w)*.5).addScaledVector(cvDir,.03);
+        cvPos.addScaledVector(cvRight,-(fillW-w)*.5).addScaledVector(cvDir,.03);
         _m4.compose(cvPos,_q,_s.set(w,.14,.05)); hpFillMesh.setMatrixAt(i,_m4);
       } else hpFillMesh.setMatrixAt(i,zeroMatrix());
     } else {
@@ -2264,55 +2479,7 @@ function updateCombat(dt,t){
       _m4.compose(b.pos,_q,_s.set(.28,.28,.7)); ebulletMesh.setMatrixAt(i,_m4);
     }
   }
-  // 死亡爆破碎片
-  for(let i=0;i<DEBRIS_MAX;i++){
-    const d=debris[i]; if(!d.alive){ debrisMesh.setMatrixAt(i,zeroMatrix()); continue; }
-    d.life-=dt;
-    if(d.life<=0){ d.alive=false; debrisMesh.setMatrixAt(i,zeroMatrix()); continue; }
-    d.vel.multiplyScalar(Math.max(0,1-dt*2.4)); d.vel.y-=8*dt;
-    d.pos.addScaledVector(d.vel,dt); d.rot+=d.spin*dt;
-    const s=d.size*(d.life/d.maxLife);
-    _m4.compose(d.pos,_q.setFromAxisAngle(Y_AXIS,d.rot),_s.set(s,s,s));
-    debrisMesh.setMatrixAt(i,_m4);
-  }
-  // 死亡冲击环
-  for(let i=0;i<RING_MAX;i++){
-    const f=ringFx[i], r=blastRings[i];
-    if(!f.alive){ r.visible=false; continue; }
-    f.life-=dt;
-    if(f.life<=0){ f.alive=false; r.visible=false; continue; }
-    const k=1-f.life/.42;
-    r.visible=true; r.position.copy(f.pos); r.quaternion.copy(camera.quaternion);
-    r.scale.setScalar(.4+k*3.4); r.material.opacity=(1-k)*.9;
-  }
-  // 材料掉落：弹出悬停，靠近自动吸取换信用点
-  const oreCounts=[0,0,0];
-  for(let i=0;i<ORE_MAX;i++){
-    const o=ores[i]; if(!o.alive) continue;
-    o.life-=dt;
-    if(o.vel.lengthSq()>.01){ o.pos.addScaledVector(o.vel,dt); o.vel.multiplyScalar(Math.max(0,1-dt*3)); }
-    cvDir.subVectors(shipPos,o.pos); const d=cvDir.length();
-    if(d<7.5) o.pos.addScaledVector(cvDir,Math.min(1,dt*(4+(7.5-d)*.8)));
-    if(d<1.9){
-      o.alive=false;
-      const m=MATS[o.type];
-      credits+=m.cr; matCount[o.type]++;
-      try{ localStorage.setItem('pico_voyager_credits',String(credits)); }catch(e){}
-      floatText('+'+m.cr+' CR',o.pos,m.cls); showLootFeed(m); sfx.pick();
-      continue;
-    }
-    if(o.life<=0){ o.alive=false; continue; }
-    const idx=oreCounts[o.type]++;
-    if(idx<ORE_POOL){
-      const sz=o.type===0?.34:(o.type===1?.42:.38);
-      _m4.compose(o.pos,_q.setFromAxisAngle(Y_AXIS,t*2+i),_s.set(sz,sz*1.4,sz));
-      oreMeshes[o.type].setMatrixAt(idx,_m4);
-    }
-  }
-  for(let k=0;k<3;k++){
-    for(let i=oreCounts[k];i<ORE_POOL;i++) oreMeshes[k].setMatrixAt(i,zeroMatrix());
-    oreMeshes[k].instanceMatrix.needsUpdate=true;
-  }
+  updateLootFx(dt,t);
   enemyMeshes.forEach(m=>{ m.instanceMatrix.needsUpdate=true; if(enemyColorDirty) m.instanceColor.needsUpdate=true; });
   enemyOutline.instanceMatrix.needsUpdate=true;
   hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
@@ -2322,21 +2489,61 @@ function updateCombat(dt,t){
     lockRing.visible=true; lockRing.position.copy(enemies[lockIdx].pos);
     lockRing.quaternion.copy(camera.quaternion); lockRing.rotateZ(t*.9);
   } else lockRing.visible=false;
-  // 船体归零：软惩罚，清空当前波次并恢复
+  // 船体归零：软惩罚，紧急修复并脱离交战
   if(hull<=0){
     sfx.warn(); showToast('船体受损 · 紧急修复完成，已脱离交战');
-    endCombat(); combatCooldown=18; returnTimer=2.2;
+    endCombat(); hull=60; returnTimer=2.2;
     return;
   }
-  // 波次清空自动续波，不再弹出属性加点
-  const aliveCount=enemies.reduce((s,e)=>s+(e.alive?1:0),0);
-  if(aliveCount===0&&spawnQueue===0){
-    waveClearCd+=dt;
-    if(waveClearCd>1.4){ waveClearCd=0; startWave(wave+1); }
-  }
+  // 拉远脱离：不结算委托，据点巡逻队回巡航
+  const o=OUTPOSTS[activeOutpost];
+  if(shipPos.distanceTo(o.pos)>48){
+    lostSight+=dt;
+    if(lostSight>6){ endCombat(); sfx.nav(); showToast('已脱离'+o.name+' · 巡逻队返回巡航'); return; }
+  } else lostSight=0;
+  // 据点清空：结算委托并退出警报态，保留掉落物供拾取
+  if(!enemies.some(e=>e.alive)) completeOutpost(activeOutpost);
   syncHUD();
   skillBtn.textContent=skillCd>0?('齐射 '+Math.ceil(skillCd)+'s'):'齐射';
   skillBtn.classList.toggle('cd',skillCd>0);
+}
+
+// === 天体碰撞与恒星灼烧：按当前星域与尺度预设统一结算 ===
+const colPos=new THREE.Vector3(), colCenter=new THREE.Vector3();
+let sunBurnCd=0;
+function pushOutSphere(center,radius){
+  colPos.copy(shipPos).sub(center);
+  const d=colPos.length();
+  if(d<radius){
+    if(d<1e-4) colPos.set(0,1,0);
+    shipPos.copy(center).add(colPos.normalize().multiplyScalar(radius));
+    speed*=.72;
+    return true;
+  }
+  return false;
+}
+function resolveWorldCollisions(dt){
+  if(sectorId==='lighthouse'){
+    pushOutSphere(PLANET_POS,PLANET_R*S.planetScale+2.8);
+    if(dockTimer<=0&&pushOutSphere(STATION_POS,Math.min(8.5,5.2*STATION_SCALE))){}
+    pushOutSphere(GIANT_POS,GIANT_R*S.giantScale+3);
+    pushOutSphere(LAVA_POS,LAVA_R*S.lavaScale+3);
+    pushOutSphere(WARSHIP_POS,10*S.warshipScale);
+  }else{
+    for(const p of heliosPlanets){
+      p.holder.getWorldPosition(colCenter);
+      pushOutSphere(colCenter,p.r+2.6);
+    }
+    pushOutSphere(heliosOutpost.position,5.5);
+    if(shipPos.distanceTo(HELIOS_CENTER)<24){
+      pushOutSphere(HELIOS_CENTER,16);
+      sunBurnCd-=dt;
+      if(sunBurnCd<=0){
+        sunBurnCd=.8; hurtPlayer(12);
+        showToast('恒星高温灼烧 · 船体 -12，请远离日冕');
+      }
+    }else sunBurnCd=Math.max(0,sunBurnCd-dt);
+  }
 }
 
 // === 主循环 ===
@@ -2411,12 +2618,7 @@ function animate(){
   }
   dh=Math.hypot(shipPos.x,shipPos.z);
   if(dh>HARD_LIMIT){ shipPos.x*=HARD_LIMIT/dh; shipPos.z*=HARD_LIMIT/dh; }
-  if(sectorId==='lighthouse'){
-    tmp.copy(shipPos).sub(PLANET_POS);
-    if(tmp.length()<PLANET_R+3.4) shipPos.copy(PLANET_POS).add(tmp.normalize().multiplyScalar(PLANET_R+3.4));
-    tmp.copy(shipPos).sub(STATION_POS);
-    if(dockTimer<=0&&tmp.length()<5.0&&tmp.y<4) shipPos.copy(STATION_POS).add(tmp.normalize().multiplyScalar(5.0));
-  }
+  resolveWorldCollisions(dt);
   if(move.lengthSq()>.001){
     const targetYaw=Math.atan2(-move.x,-move.z);
     let diff=((targetYaw-shipYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
@@ -2479,14 +2681,20 @@ function animate(){
   renderer.render(scene,camera);
 
   document.getElementById('spd').textContent=String(Math.round(speed*12)).padStart(3,'0');
-  const stDist=shipPos.distanceTo(STATION_POS), gateDist=shipPos.distanceTo(GATE_POS);
-  document.getElementById('dst').textContent=String(Math.round(sectorId==='helios'?gateDist:stDist)).padStart(2,'0');
+  const stDist=shipPos.distanceTo(STATION_POS), gate=sectorId==='helios'?GATE_POS:GATE_ALPHA_POS;
+  const gateDist=shipPos.distanceTo(gate), nearGate=gateDist<20;
+  const showSt=sectorId==='lighthouse'&&!nearGate;
+  document.getElementById('dstLabel').textContent=showSt?'距空间站':'距星门';
+  document.getElementById('dst').textContent=String(Math.round(showSt?stDist:gateDist)).padStart(2,'0');
   document.getElementById('barfill').style.width=Math.round(energy*100)+'%';
   drawRadar();
   audioSetEngine(.012+Math.min(1,speed/21)*.045+(boosting?.018:0));
   const gameBtns=!combatActive&&(focus==='ship'||focus==='pad')&&dockTimer<=0&&returnTimer<=0&&!navActive;
-  dockBtn.classList.toggle('show', sectorId==='lighthouse'&&gameBtns&&stDist<12.5);
-  returnBtn.classList.toggle('show', sectorId==='lighthouse'?gameBtns&&stDist>=26:gameBtns&&gateDist<20);
+  const dockRange=Math.max(12.5,12.5*STATION_SCALE);
+  dockBtn.classList.toggle('show', sectorId==='lighthouse'&&gameBtns&&stDist<dockRange);
+  returnBtn.classList.toggle('show', gameBtns&&(nearGate||(sectorId==='lighthouse'&&stDist>dockRange+8)));
+  const rTxt=nearGate?(sectorId==='helios'?'星门<small>返回灯塔</small>':'星门<small>跃迁赫利俄斯</small>'):'返航<small>星港</small>';
+  if(returnBtn.dataset.txt!==rTxt){ returnBtn.dataset.txt=rTxt; returnBtn.innerHTML=rTxt; }
 }
 addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
@@ -2506,7 +2714,12 @@ const qf=new URLSearchParams(location.search).get('focus');
 setFocus(FOCUS[qf]?qf:'ship');
 if(/[?&]map=1/.test(location.search)) openMap();
 if(/[?&]sel=helios/.test(location.search)){ mapSel='helios'; syncMapUI(); }
-if(/[?&](alert|combat)=1/.test(location.search)&&!combatActive) startWave(1);
+if(/[?&](alert|combat)=1/.test(location.search)&&!combatActive){
+  let bi=-1, bd=1e9;
+  OUTPOSTS.forEach((o,i)=>{ if(o.sector===sectorId&&!outpostState[i].cleared){
+    const d=shipPos.distanceTo(o.pos); if(d<bd){ bd=d; bi=i; } } });
+  if(bi>=0) activateOutpost(bi);
+}
 animate();
 document.getElementById('loading').classList.add('hide');
 </script>
