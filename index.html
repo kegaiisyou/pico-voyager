@@ -1049,7 +1049,7 @@ function buildPad(){
 
 // === 飞船 PICO-07（含手绘硬边高光贴片与分色细节） ===
 function buildShip(){
-  shipGroup=new THREE.Group(); world.add(shipGroup);
+  shipGroup=new THREE.Group(); scene.add(shipGroup); // 跨星域共享的玩家实体，不随 world 显隐
   const b=new VoxelBuilder();
   b.add(0,0,.4,2.8,1.25,5.2,P.hull);
   b.add(0,0,-2.9,2.1,1.05,1.6,P.hull);
@@ -1764,6 +1764,7 @@ function applySector(id, silent=false){
   scene.background.setHex(cfg.bg); scene.fog.color.setHex(cfg.fog);
   SOFT_LIMIT=cfg.soft(); HARD_LIMIT=cfg.hard(); RADAR_RANGE=cfg.radar();
   RETURN_POS.copy(cfg.returnPos());
+  LANDMARKS=cfg.landmarks();
   FOCUS=cfg.focus();
   setFocusPoints(cfg.focusPoints());
   rebuildFocusChips(cfg.chips);
@@ -2214,10 +2215,12 @@ function animate(){
   }
   dh=Math.hypot(shipPos.x,shipPos.z);
   if(dh>HARD_LIMIT){ shipPos.x*=HARD_LIMIT/dh; shipPos.z*=HARD_LIMIT/dh; }
-  tmp.copy(shipPos).sub(PLANET_POS);
-  if(tmp.length()<PLANET_R+3.4) shipPos.copy(PLANET_POS).add(tmp.normalize().multiplyScalar(PLANET_R+3.4));
-  tmp.copy(shipPos).sub(STATION_POS);
-  if(dockTimer<=0&&tmp.length()<5.0&&tmp.y<4) shipPos.copy(STATION_POS).add(tmp.normalize().multiplyScalar(5.0));
+  if(sectorId==='lighthouse'){
+    tmp.copy(shipPos).sub(PLANET_POS);
+    if(tmp.length()<PLANET_R+3.4) shipPos.copy(PLANET_POS).add(tmp.normalize().multiplyScalar(PLANET_R+3.4));
+    tmp.copy(shipPos).sub(STATION_POS);
+    if(dockTimer<=0&&tmp.length()<5.0&&tmp.y<4) shipPos.copy(STATION_POS).add(tmp.normalize().multiplyScalar(5.0));
+  }
   if(move.lengthSq()>.001){
     const targetYaw=Math.atan2(-move.x,-move.z);
     let diff=((targetYaw-shipYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
