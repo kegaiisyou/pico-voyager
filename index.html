@@ -588,6 +588,7 @@ class VoxelBuilder {
 
 // === 场景 / 相机 / 渲染器 ===
 let scaleMode='';
+let sectorId='lighthouse', mapSel='lighthouse', warping=false;
 const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
 renderer.setSize(innerWidth,innerHeight);
 let perfLow = /[?&]low=1/.test(location.search);
@@ -596,7 +597,7 @@ function applyPerf(low){
   renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio,1.5));
   renderer.setSize(innerWidth,innerHeight);
   const b=document.getElementById('perfBtn'); if(b) b.textContent = low?'画质 省电':'画质 高';
-  if(low && scaleMode==='mega') applyScale('hero');
+  if(low && scaleMode==='mega' && sectorId==='lighthouse') applyScale('hero');
 }
 applyPerf(perfLow);
 renderer.domElement.addEventListener('webglcontextlost',function(e){
@@ -1430,15 +1431,17 @@ const SCALE_PRESETS = {
 let S=SCALE_PRESETS.hero;
 const scaleBtn=document.getElementById('scaleBtn');
 function applyScale(mode, silent=false){
-  if(scaleMode===mode) return;
+  if(scaleMode===mode || sectorId!=='lighthouse') return;
   const old=S, prevStation=STATION_POS.clone();
   scaleMode=mode; S=SCALE_PRESETS[mode];
   PLANET_POS.set(...S.planetPos); PLANET_R=S.planetR;
   STATION_POS.set(...S.stationPos); STATION_SCALE=S.stationScale;
   GIANT_POS.set(...S.giantPos); LAVA_POS.set(...S.lavaPos); WARSHIP_POS.set(...S.warshipPos);
-  SOFT_LIMIT=S.softLimit; HARD_LIMIT=S.hardLimit; RADAR_RANGE=S.radarRange;
-  RETURN_POS.set(...S.returnPos);
-  FOCUS=S.focus;
+  if(sectorId==='lighthouse'){
+    SOFT_LIMIT=S.softLimit; HARD_LIMIT=S.hardLimit; RADAR_RANGE=S.radarRange;
+    RETURN_POS.set(...S.returnPos);
+    FOCUS=S.focus;
+  }
   planetGroup.position.copy(PLANET_POS); planetGroup.scale.setScalar(S.planetScale);
   megaGroup.position.copy(PLANET_POS); megaGroup.scale.setScalar(S.planetScale);
   stationGroup.position.copy(STATION_POS); stationGroup.scale.setScalar(STATION_SCALE);
@@ -1696,7 +1699,7 @@ const SECTORS={
     desc:'星港母星区。PICO-07 探索艇、灯塔空间站、苍蓝 Ⅳ 与战列舰编队在此巡航。',
     meta:'星域地标：灯塔星港 / 苍蓝 Ⅳ / 赫利俄斯 / 赤炉 / 阿卡迪亚',
     soft:()=>S.softLimit, hard:()=>S.hardLimit, radar:()=>S.radarRange,
-    returnPos:()=>RETURN_POS, spawn:()=>new THREE.Vector3(0,0,4),
+    returnPos:()=>new THREE.Vector3(...S.returnPos), spawn:()=>new THREE.Vector3(0,0,4),
     cam:()=>({yaw:.28,pitch:.34,dist:24}),
     focus:()=>S.focus, chips:LIGHTHOUSE_CHIPS,
     landmarks:()=>[
@@ -1737,7 +1740,6 @@ const SECTORS={
     })
   }
 };
-let sectorId='lighthouse', mapSel='lighthouse', warping=false;
 const focusRow=document.getElementById('focus');
 function setFocusPoints(map){
   for(const k of Object.keys(focusPoints)) delete focusPoints[k];
@@ -1769,6 +1771,7 @@ function applySector(id, silent=false){
   setFocusPoints(cfg.focusPoints());
   rebuildFocusChips(cfg.chips);
   shipPos.copy(cfg.spawn()); speed=0; energy=1;
+  for(const t of trail) t.life=0; // 跃迁后清掉旧星域尾焰
   navActive=false; navTarget=null; dockTimer=0; returnTimer=0;
   docked=false; dockCelebrate=0; edgeWarned=false;
   edgeWarnEl.classList.remove('show'); boostBtn.classList.remove('on');
@@ -1922,7 +1925,7 @@ function startWave(n){
   sfx.warn(); showToast('警报星域 · 第 '+wave+' 波来袭，自动火控已接管');
 }
 function endCombat(){
-  combatActive=false; upgradeOpen=false; wave=0; spawnQueue=0;
+  combatActive=false; upgradeOpen=false; wave=0; spawnQueue=0; skillCd=0; invuln=0;
   enemies.forEach(e=>e.alive=false); bullets.forEach(b=>b.alive=false);
   ebullets.forEach(b=>b.alive=false); ores.forEach(o=>o.alive=false);
   combatHud.classList.remove('show'); skillBtn.classList.remove('show');
@@ -2189,7 +2192,7 @@ function animate(){
     if(tmp.lengthSq()>.04) shipYaw=angleLerp(shipYaw,Math.atan2(-tmp.x,-tmp.z),Math.min(1,dt*5));
     speed*=(1-Math.min(1,dt*3));
     if(mag>.01){ returnTimer=0; showToast('已接管手动航行'); }
-    else if(returnTimer<=0){ sfx.dock(); showToast('已返回「灯塔」星港航道'); }
+    else if(returnTimer<=0){ sfx.dock(); showToast(sectorId==='helios'?'已靠泊星门 Ω-01 航道':'已返回「灯塔」星港航道'); }
   }
   if(navActive&&navTarget){
     const toNav=tmp.copy(navTarget).sub(shipPos), distNav=toNav.length();
