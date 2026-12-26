@@ -5,243 +5,253 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>星港 PICO-07 · 赛璐璐风格验证 DEMO</title>
 <style>
+  /* === Design Tokens · Cel Hard-Edge v2 === */
   :root{
-    --ink:#fff8ee; --muted:#c2c9e8; --line:#12142b; --panel:#1c2458;
-    --panel2:#273178; --accent:#ff7b3d; --glow:#3ce6f5; --shadow:#0c0e22;
-    --hp:#ff4a5e; --hp-lo:#ff9a3d; --coin:#ffd45e; --mat:#7cf0d0;
+    --bg:#101638; --panel:#1C2458; --panel2:#273178; --panel3:#33408C;
+    --line:#0B0C1C; --shadow:#07091A;
+    --ink:#FFF6E8; --muted:#C8D0EE; --dim:#9FB0DC;
+    --cyan:#3CE6F5; --orange:#FF7B3D; --gold:#FFD45E; --mint:#7CF0D0; --hp:#FF4A5E;
+    --bw:3px; --sh:4px 4px 0 var(--shadow);
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px;
+    --fs1:11px; --fs2:13px; --fs3:16px; --fs4:20px; --fsn:15px;
+    --d1:120ms; --d2:180ms; --d3:240ms; --ease:cubic-bezier(.22,1,.36,1);
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+    --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
   }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body{ margin:0; width:100%; height:100%; overflow:hidden; background:#1a2256; }
+  html,body{ margin:0; width:100%; height:100%; overflow:hidden; background:var(--bg); }
   body{ font-family:ui-monospace,"SFMono-Regular",Consolas,"PingFang SC","Microsoft YaHei",monospace;
         color:var(--ink); touch-action:none; user-select:none; -webkit-user-select:none; }
   #app{ position:fixed; inset:0; }
   canvas{ display:block; width:100%; height:100%; }
-  /* 赛璐璐 HUD：粗黑描边 + 硬投影，零渐变零模糊 */
-  .panel{ background:var(--panel); border:3px solid var(--line);
-          box-shadow:4px 4px 0 var(--shadow); }
-  .btn{ appearance:none; border:3px solid var(--line); background:var(--panel); color:var(--ink);
-        font:inherit; font-size:11px; font-weight:700; letter-spacing:.5px; padding:7px 10px;
-        cursor:pointer; box-shadow:3px 3px 0 var(--shadow); white-space:nowrap; }
-  .btn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--shadow); }
-  .btn.on{ background:var(--glow); color:#12142b; }
-  .chip{ border:3px solid var(--line); background:var(--panel); color:var(--muted);
-         font:inherit; font-size:10px; font-weight:700; padding:6px 9px; cursor:pointer;
-         letter-spacing:.6px; box-shadow:3px 3px 0 var(--shadow); }
-  .chip.on{ background:var(--accent); color:#1a0e08; }
-  .chip.fx{ background:var(--glow); color:#12142b; }
+  /* 赛璐璐硬边签名：3px 近黑描边 + 4px 硬投影 + 零圆角 */
+  .panel{ background:var(--panel); border:var(--bw) solid var(--line); box-shadow:var(--sh); }
+  .btn,.chip{ appearance:none; border:var(--bw) solid var(--line); background:var(--panel); color:var(--ink);
+        font:inherit; font-size:var(--fs2); font-weight:700; letter-spacing:.3px;
+        padding:0 var(--s3); min-height:44px; cursor:pointer; box-shadow:3px 3px 0 var(--shadow);
+        white-space:nowrap; transition:transform var(--d1) var(--ease),background-color var(--d1) var(--ease),border-color var(--d1) var(--ease); }
+  .btn:hover,.chip:hover{ background:var(--panel2); border-color:var(--cyan); }
+  .btn:active,.chip:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--shadow); }
+  .btn.on,.chip.on,.chip.fx{ background:var(--cyan); color:var(--line); }
+  .btn:focus-visible,.chip:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+  .btn:disabled,.chip:disabled{ opacity:.45; pointer-events:none; filter:grayscale(.4); }
 
-  #top{ position:fixed; z-index:6; top:calc(env(safe-area-inset-top) + 10px); left:10px; right:10px;
-        display:flex; align-items:flex-start; justify-content:space-between; gap:8px; pointer-events:none; }
-  #brand{ padding:7px 10px; pointer-events:auto; min-width:0; overflow:hidden; }
-  #brand .t{ font-size:12px; font-weight:800; letter-spacing:.7px; white-space:nowrap; }
-  #brand .t b{ color:var(--accent); }
-  #brand .s{ font-size:9px; color:var(--glow); letter-spacing:.6px; margin-top:2px; white-space:nowrap; }
-  #tools{ display:flex; gap:2px; pointer-events:auto; flex-shrink:0; position:relative; z-index:7; }
-  /* 命中盒真实 44×44（移动端最小可点区域），视觉框由 ::after 内缩绘制，保持紧凑 */
+  /* === 航行 HUD：顶部状态带 + 中心 60% 净空 === */
+  #top{ position:fixed; z-index:6; top:calc(var(--safe-t) + var(--s2)); left:var(--s2); right:var(--s2);
+        display:flex; align-items:flex-start; justify-content:space-between; gap:var(--s2); pointer-events:none; }
+  #brand{ padding:var(--s2) var(--s3); pointer-events:auto; min-width:0; overflow:hidden; }
+  #brand .t{ font-size:var(--fs3); font-weight:800; letter-spacing:.4px; white-space:nowrap; }
+  #brand .t b{ color:var(--orange); }
+  #brand .s{ font-size:var(--fs1); color:var(--cyan); letter-spacing:.4px; margin-top:2px; white-space:nowrap; }
+  #tools{ display:grid; grid-template-columns:repeat(3,60px); gap:2px; pointer-events:auto; flex-shrink:0; position:relative; z-index:7; }
+  /* 命中盒 ≥60×44，视觉框内缩，保证移动端可点且文字不折行 */
   #tools .btn{ position:relative; isolation:isolate; appearance:none; border:0; background:transparent;
-               box-shadow:none; min-width:44px; min-height:44px; padding:0;
+               box-shadow:none; min-width:60px; min-height:44px; padding:0; font-size:var(--fs1);
                display:inline-flex; align-items:center; justify-content:center; }
   #tools .btn::after{ content:''; position:absolute; z-index:-1; pointer-events:none;
-                      left:2px; right:2px; top:8px; bottom:8px; border:3px solid var(--line);
+                      left:2px; right:2px; top:2px; bottom:3px; border:var(--bw) solid var(--line);
                       background:var(--panel); box-shadow:3px 3px 0 var(--shadow); }
-  #tools .btn.on::after{ background:var(--glow); }
+  #tools .btn:hover::after{ background:var(--panel2); border-color:var(--cyan); }
+  #tools .btn.on::after{ background:var(--cyan); }
   #tools .btn:active::after{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--shadow); }
 
-  /* 镜头焦点与调试开关收进「规格」弹窗，主画面不出现切视角按钮 */
-  #focus{ display:flex; gap:6px; flex-wrap:wrap; max-width:none; }
+  #focus{ display:flex; gap:var(--s2); flex-wrap:wrap; max-width:none; }
   #focus .chip{ flex:0 0 auto; }
-  .debugTitle{ margin:12px 0 6px; font-size:10px; color:var(--glow); letter-spacing:1px;
-               border-bottom:2px solid var(--line); padding-bottom:4px; }
-  #caption{ position:fixed; z-index:5; left:10px; top:calc(env(safe-area-inset-top) + 62px);
-            padding:8px 10px; max-width:212px; font-size:10px; line-height:1.6; color:var(--muted); }
-  #caption b{ display:block; color:var(--ink); font-size:11px; letter-spacing:.6px; margin-bottom:2px; }
-  #caption span{ color:var(--glow); }
+  .debugTitle{ margin:var(--s4) 0 var(--s2); font-size:var(--fs2); color:var(--cyan); letter-spacing:1px;
+               border-bottom:var(--bw) solid var(--line); padding-bottom:var(--s1); }
+  #caption{ position:fixed; z-index:5; left:var(--s2); top:calc(var(--safe-t) + 186px);
+            padding:var(--s2) var(--s3); max-width:212px; font-size:var(--fs1); line-height:1.6; color:var(--muted); }
+  #caption b{ display:block; color:var(--ink); font-size:var(--fs2); letter-spacing:.4px; margin-bottom:2px; }
+  #caption span{ color:var(--cyan); }
   #caption.hide{ display:none; }
 
   #status{ position:fixed; z-index:5; left:50%; transform:translateX(-50%);
-           bottom:calc(env(safe-area-inset-bottom) + 10px); padding:6px 12px;
-           display:flex; align-items:center; gap:14px; font-size:10px; letter-spacing:.6px; }
-  .stat b{ display:block; color:var(--glow); font-size:12px; margin-top:1px; }
+           bottom:calc(var(--safe-b) + var(--s2)); padding:var(--s2) var(--s4);
+           display:flex; align-items:center; gap:var(--s4); font-size:var(--fs1); letter-spacing:.4px; }
+  .stat b{ display:block; color:var(--cyan); font-size:var(--fsn); margin-top:1px; font-variant-numeric:tabular-nums; }
   .stat i{ font-style:normal; color:var(--muted); }
-  #bar{ width:48px; height:7px; border:2px solid var(--line); background:#0d112c; margin-top:4px; }
-  #barfill{ height:100%; width:100%; background:var(--accent); }
+  #bar{ width:48px; height:7px; border:var(--bw) solid var(--line); background:#0d112c; margin-top:4px; }
+  #barfill{ height:100%; width:100%; background:var(--orange); }
 
-  #radar{ position:fixed; z-index:6; left:calc(env(safe-area-inset-left) + 18px);
-          bottom:calc(env(safe-area-inset-bottom) + 186px); width:108px; height:108px; border-radius:50%;
-          border:3px solid var(--line); background:rgba(28,36,88,.72);
-          box-shadow:4px 4px 0 var(--shadow), inset 0 0 0 2px rgba(255,255,255,.12);
+  #radar{ position:fixed; z-index:6; left:calc(var(--safe-l) + var(--s4) + var(--s2));
+          bottom:calc(var(--safe-b) + 186px); width:108px; height:108px; border-radius:50%;
+          border:var(--bw) solid var(--line); background:rgba(28,36,88,.78);
+          box-shadow:var(--sh), inset 0 0 0 2px rgba(255,255,255,.12);
           padding:0; cursor:pointer; touch-action:none; overflow:hidden; }
   #radar canvas{ display:block; width:100%; height:100%; }
-  #radar:focus-visible{ outline:2px solid var(--glow); outline-offset:2px; }
-  #stick{ position:fixed; z-index:6; left:calc(env(safe-area-inset-left) + 18px);
-          bottom:calc(env(safe-area-inset-bottom) + 64px); width:108px; height:108px; border-radius:50%;
-          border:3px solid var(--line); background:rgba(28,36,88,.72);
-          box-shadow:4px 4px 0 var(--shadow), inset 0 0 0 2px rgba(255,255,255,.12); touch-action:none; }
+  #radar:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+  #stick{ position:fixed; z-index:6; left:calc(var(--safe-l) + var(--s4) + var(--s2));
+          bottom:calc(var(--safe-b) + 64px); width:108px; height:108px; border-radius:50%;
+          border:var(--bw) solid var(--line); background:rgba(28,36,88,.78);
+          box-shadow:var(--sh), inset 0 0 0 2px rgba(255,255,255,.12); touch-action:none; }
   #stick::before,#stick::after{ content:""; position:absolute; background:rgba(255,255,255,.22); }
   #stick::before{ left:50%; top:10px; bottom:10px; width:2px; }
   #stick::after{ top:50%; left:10px; right:10px; height:2px; }
   #knob{ position:absolute; left:50%; top:50%; width:42px; height:42px; margin:-21px 0 0 -21px;
-         border-radius:50%; border:3px solid var(--line); background:var(--glow);
+         border-radius:50%; border:var(--bw) solid var(--line); background:var(--cyan);
          box-shadow:2px 2px 0 var(--shadow); pointer-events:none; }
-  #stick .lbl{ position:absolute; bottom:-17px; width:100%; text-align:center; font-size:8px; color:var(--ink); letter-spacing:2px; }
-  #boost{ position:fixed; z-index:6; right:calc(env(safe-area-inset-right) + 20px);
-          bottom:calc(env(safe-area-inset-bottom) + 76px); width:72px; height:72px; border-radius:50%;
-          border:3px solid var(--line); background:var(--accent); color:#1a0e08;
-          font:inherit; font-size:11px; font-weight:800; letter-spacing:1px; cursor:pointer;
-          box-shadow:4px 4px 0 var(--shadow); touch-action:none; }
-  #boost.on{ background:var(--glow); transform:translate(2px,2px); box-shadow:2px 2px 0 var(--shadow); }
-  #boost.warm{ background:var(--panel); color:var(--coin); border-color:var(--coin); }
-  #boost small{ display:block; font-size:8px; font-weight:700; opacity:.8; margin-top:2px; }
-  #dock,#returnBtn{ position:fixed; z-index:6; right:calc(env(safe-area-inset-right) + 12px);
-         bottom:calc(env(safe-area-inset-bottom) + 162px); width:88px; padding:8px 6px;
-         border:3px solid var(--line); background:var(--glow); color:#12142b;
-         font:inherit; font-size:11px; font-weight:800; letter-spacing:1px;
-         box-shadow:4px 4px 0 var(--shadow); display:none; cursor:pointer; touch-action:none; }
-  #returnBtn{ background:var(--accent); color:#1a0e08; }
-  #dock.show,#returnBtn.show{ display:block; }
-  #dock small,#returnBtn small{ display:block; font-size:8px; font-weight:700; opacity:.75; margin-top:2px; }
+  #stick .lbl{ position:absolute; bottom:-17px; width:100%; text-align:center; font-size:var(--fs1); color:var(--ink); letter-spacing:2px; }
+  #boost{ position:fixed; z-index:6; right:calc(var(--safe-r) + 20px);
+          bottom:calc(var(--safe-b) + 76px); width:72px; height:72px; border-radius:50%;
+          border:var(--bw) solid var(--line); background:var(--orange); color:#1a0e08;
+          font:inherit; font-size:var(--fs2); font-weight:800; letter-spacing:1px; cursor:pointer;
+          box-shadow:var(--sh); touch-action:none; }
+  #boost.on{ background:var(--cyan); transform:translate(2px,2px); box-shadow:2px 2px 0 var(--shadow); }
+  #boost.warm{ background:var(--panel); color:var(--gold); border-color:var(--gold); }
+  #boost small{ display:block; font-size:var(--fs1); font-weight:700; opacity:.8; margin-top:2px; }
+  /* 右侧动作按钮纵向错档：176 / 232 / 288，绝不互相压盖 */
+  #skillBtn,#dock,#returnBtn,#mothershipBtn{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s3));
+         width:88px; min-height:48px; padding:var(--s2) var(--s1);
+         border:var(--bw) solid var(--line); background:var(--cyan); color:var(--line);
+         font:inherit; font-size:var(--fs2); font-weight:800; letter-spacing:.5px;
+         box-shadow:var(--sh); display:none; cursor:pointer; touch-action:none; }
+  #skillBtn{ bottom:calc(var(--safe-b) + 176px); }
+  #dock,#returnBtn{ bottom:calc(var(--safe-b) + 232px); }
+  #mothershipBtn{ bottom:calc(var(--safe-b) + 288px); background:var(--gold); }
+  #returnBtn{ background:var(--orange); color:#1a0e08; }
+  #skillBtn.cd{ background:var(--panel); color:var(--muted); }
+  #dock.show,#returnBtn.show,#skillBtn.show,#mothershipBtn.show{ display:block; }
+  #dock small,#returnBtn small,#mothershipBtn small{ display:block; font-size:var(--fs1); font-weight:700; opacity:.8; margin-top:2px; }
   #edgeWarn{ position:fixed; z-index:3; inset:0; pointer-events:none; opacity:0;
-             box-shadow:inset 0 0 0 6px var(--glow), inset 0 0 64px rgba(60,230,245,.26);
+             box-shadow:inset 0 0 0 6px var(--cyan), inset 0 0 64px rgba(60,230,245,.26);
              transition:opacity .3s; }
   #edgeWarn.show{ opacity:1; }
-  #toast{ position:fixed; z-index:8; left:50%; top:calc(env(safe-area-inset-top) + 138px);
+  #toast{ position:fixed; z-index:8; left:50%; top:calc(var(--safe-t) + 250px);
           transform:translateX(-50%) translateY(-8px); opacity:0; pointer-events:none;
-          background:var(--glow); color:#12142b; border:3px solid var(--line);
-          box-shadow:4px 4px 0 var(--shadow); padding:8px 14px; font-size:11px;
-          font-weight:800; letter-spacing:.5px; text-align:center; max-width:calc(100% - 24px);
-          transition:opacity .2s,transform .2s; }
+          background:var(--cyan); color:var(--line); border:var(--bw) solid var(--line);
+          box-shadow:var(--sh); padding:var(--s2) var(--s4); font-size:var(--fs2);
+          font-weight:800; letter-spacing:.4px; text-align:center; max-width:calc(100% - 24px);
+          transition:opacity var(--d2) var(--ease),transform var(--d2) var(--ease); }
   #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
-  /* 星域航图覆盖层：沿用赛璐璐硬边令牌，零圆角零渐变 */
-  #starMap{ position:fixed; z-index:12; inset:0; background:rgba(10,13,36,.82);
-            display:none; align-items:center; justify-content:center; padding:14px;
-            opacity:0; transition:opacity .18s cubic-bezier(.22,1,.36,1); }
-  #starMap.show{ display:flex; opacity:1; }
-  #starMap .mapCard{ width:100%; max-width:420px; padding:12px; }
-  #starMap .mapHead{ display:flex; align-items:center; gap:8px; padding-bottom:10px;
-                     border-bottom:3px solid var(--line); }
-  #starMap .mapHead b{ font-size:14px; letter-spacing:1px; }
-  #starMap .mapHead em{ font-style:normal; font-size:9px; color:var(--glow); letter-spacing:1px; flex:1; }
-  #starMap .mapHead .btn{ padding:6px 10px; min-height:44px; }
-  #starMap .mapArea{ position:relative; height:220px; margin:12px 0; overflow:hidden;
-                     background:#12183d; border:3px solid var(--line); }
+
+  /* === 弹窗通用骨架：固定头 + 独立滚动体 + 固定底栏 === */
+  #sheet,#starMap,#portPanel,#hangarPanel{ position:fixed; z-index:12; inset:0;
+          background:rgba(8,11,32,.84); display:none; align-items:center; justify-content:center;
+          padding:calc(var(--safe-t) + var(--s2)) var(--s2) calc(var(--safe-b) + var(--s2)); }
+  #sheet.show,#starMap.show,#portPanel.show,#hangarPanel.show{ display:flex; }
+  #hangarPanel{ z-index:13; }
+  .dlg{ width:min(100%,460px); height:min(88dvh,760px); padding:0; display:flex; flex-direction:column; overflow:hidden; }
+  .dlg-head{ flex:0 0 auto; display:flex; align-items:center; gap:var(--s2);
+             padding:var(--s3) var(--s4); background:var(--panel2); border-bottom:var(--bw) solid var(--line); }
+  .dlg-head b{ font-size:var(--fs3); font-weight:800; letter-spacing:.5px; flex:1; min-width:0;
+               overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dlg-head em{ font-style:normal; flex:0 0 auto; font-size:var(--fsn); font-weight:800; color:var(--gold);
+                text-align:right; font-variant-numeric:tabular-nums; }
+  .dlg-head em small{ font-size:var(--fs1); opacity:.8; }
+  .dlg-head .btn{ flex:0 0 auto; padding:0 var(--s3); }
+  .dlg-foot{ flex:0 0 auto; display:flex; gap:var(--s2); padding:var(--s3) var(--s4) calc(var(--s3) + var(--safe-b));
+             border-top:var(--bw) solid var(--line); background:var(--panel); }
+  .dlg-foot .btn{ flex:1; min-height:48px; font-size:var(--fs3); }
+  .ui-scroll{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+              -webkit-overflow-scrolling:touch; padding:var(--s3) var(--s4); }
+  .seg{ display:flex; gap:var(--s2); flex:0 0 auto; padding:var(--s2) var(--s4);
+        border-bottom:var(--bw) solid var(--line); background:var(--panel); }
+  .seg .btn{ flex:1; min-height:44px; font-size:var(--fs3); }
+  .seg .btn.on{ background:var(--cyan); color:var(--line); }
+  .sectTitle{ margin:var(--s3) 0 var(--s2); padding-left:var(--s2); border-left:4px solid var(--cyan);
+              font-size:var(--fs2); font-weight:800; color:var(--cyan); letter-spacing:.8px; }
+  .sectTitle:first-child{ margin-top:0; }
+
+  /* === 星域航图 === */
+  #starMap .mapCard{ width:min(100%,440px); height:min(88dvh,700px); padding:0; display:flex; flex-direction:column; overflow:hidden; }
+  #starMap .mapHead{ flex:0 0 auto; display:flex; align-items:center; gap:var(--s2); padding:var(--s3) var(--s4);
+                     background:var(--panel2); border-bottom:var(--bw) solid var(--line); }
+  #starMap .mapHead b{ font-size:var(--fs3); letter-spacing:.6px; flex:1; }
+  #starMap .mapHead em{ font-style:normal; font-size:var(--fs1); color:var(--cyan); letter-spacing:1px; }
+  #starMap .mapArea{ flex:0 0 auto; position:relative; height:clamp(180px,28dvh,240px); margin:0; overflow:hidden;
+                     background:#12183d; border-bottom:var(--bw) solid var(--line); }
   #starMap .mapArea svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
   #starMap .mapArea .gridL{ position:absolute; inset:0; pointer-events:none; opacity:.22; }
   #starMap .mapNode{ position:absolute; z-index:2; transform:translate(-50%,-50%);
-                     min-width:118px; min-height:60px; padding:7px 10px; text-align:left;
-                     border:3px solid var(--line); background:var(--panel); color:var(--ink);
-                     box-shadow:4px 4px 0 var(--shadow); font:inherit; cursor:pointer; }
-  #starMap .mapNode b{ display:block; font-size:11px; letter-spacing:.4px; }
-  #starMap .mapNode small{ display:block; font-size:9px; color:var(--muted); margin-top:3px; }
+                     min-width:118px; min-height:60px; padding:var(--s2) var(--s3); text-align:left;
+                     border:var(--bw) solid var(--line); background:var(--panel); color:var(--ink);
+                     box-shadow:var(--sh); font:inherit; font-size:var(--fs2); cursor:pointer; }
+  #starMap .mapNode b{ display:block; font-size:var(--fs2); }
+  #starMap .mapNode small{ display:block; font-size:var(--fs1); color:var(--muted); margin-top:2px; }
   #starMap .mapNode .dot{ position:absolute; left:-11px; top:50%; width:13px; height:13px;
-                          margin-top:-7px; border:3px solid var(--line); background:var(--glow); }
-  #starMap .mapNode.cur{ background:var(--glow); color:#12142b; }
-  #starMap .mapNode.cur small{ color:#12142b; opacity:.8; }
-  #starMap .mapNode.cur.sel{ border-color:var(--line); }
-  #starMap .mapNode.sel{ border-color:var(--accent); }
-  #starMap .mapNode.danger .dot{ background:var(--accent); }
+                          margin-top:-7px; border:var(--bw) solid var(--line); background:var(--cyan); }
+  #starMap .mapNode.cur{ background:var(--cyan); color:var(--line); }
+  #starMap .mapNode.cur small{ color:var(--line); opacity:.8; }
+  #starMap .mapNode.sel{ border-color:var(--orange); box-shadow:var(--sh),inset 4px 0 0 var(--orange); }
+  #starMap .mapNode.danger .dot{ background:var(--orange); }
   #starMap .mapNode.locked{ opacity:.55; border-style:dashed; }
   #starMap .mapNode.locked .dot{ background:var(--muted); }
-  #starMap .clusterTag{ position:absolute; font-size:8px; letter-spacing:.6px; color:var(--muted);
-                        pointer-events:none; }
-  #starMap .mapNode:focus-visible,#starMap .btn:focus-visible{ outline:2px solid var(--glow); outline-offset:2px; }
-  #starMap .mapInfo{ padding:10px; }
-  #starMap .mapInfo .row{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-  #starMap .mapInfo .row b{ font-size:13px; }
-  #starMap .mapInfo .row span{ font-size:9px; color:var(--accent); letter-spacing:.6px; }
-  #starMap .mapInfo p{ margin:6px 0; font-size:10px; line-height:1.6; color:var(--muted); }
-  #starMap .mapInfo .meta{ font-size:9px; color:var(--glow); letter-spacing:.4px; margin-bottom:10px; }
-  #starMap #warpBtn{ width:100%; min-height:44px; font-size:12px; font-weight:800; letter-spacing:1px; }
-  #starMap #warpBtn:disabled{ opacity:.45; pointer-events:none; }
-  /* 港口委托与补给面板：沿用赛璐璐硬边令牌 */
-  #portPanel{ position:fixed; z-index:12; inset:0; background:rgba(10,13,36,.82);
-              display:none; align-items:center; justify-content:center; padding:14px; }
-  #portPanel.show{ display:flex; }
-  #portPanel .card{ width:100%; max-width:420px; padding:12px; max-height:88vh; overflow:auto; }
-  #portPanel .head{ display:flex; align-items:center; gap:8px; padding-bottom:10px;
-                    border-bottom:3px solid var(--line); }
-  #portPanel .head b{ font-size:14px; letter-spacing:.8px; }
-  #portPanel .head em{ font-style:normal; flex:1; font-size:11px; color:var(--coin); text-align:right; }
-  #portPanel h4{ margin:12px 0 6px; font-size:10px; color:var(--glow); letter-spacing:1px; }
-  #portPanel .item{ display:flex; align-items:center; gap:8px; padding:8px; margin-bottom:6px;
-                    border:3px solid var(--line); background:var(--panel2); }
-  #portPanel .item .txt{ flex:1; min-width:0; }
-  #portPanel .item b{ display:block; font-size:11px; }
-  #portPanel .item small{ display:block; font-size:9px; color:var(--muted); margin-top:2px; }
-  #portPanel .item .btn{ min-height:44px; font-size:10px; padding:6px 8px; flex:0 0 auto; }
-  #portPanel .item .btn:disabled{ opacity:.45; pointer-events:none; }
-  #portPanel .item.done b{ color:var(--mat); }
-  #portPanel .foot{ display:flex; gap:8px; margin-top:10px; }
-  #portPanel .foot .btn{ flex:1; min-height:44px; }
-  /* 母舰机库面板：沿用赛璐璐硬边令牌 */
-  #hangarPanel{ position:fixed; z-index:13; inset:0; background:rgba(10,13,36,.86);
-                display:none; align-items:center; justify-content:center; padding:12px; }
-  #hangarPanel.show{ display:flex; }
-  #hangarPanel .card{ width:100%; max-width:440px; padding:12px; max-height:90vh; overflow:auto; }
-  #hangarPanel .head{ display:flex; align-items:center; gap:8px; padding-bottom:10px;
-                      border-bottom:3px solid var(--line); }
-  #hangarPanel .head b{ font-size:14px; letter-spacing:.8px; }
-  #hangarPanel .head em{ font-style:normal; flex:1; font-size:11px; color:var(--coin); text-align:right; }
-  #previewStage{ position:relative; height:154px; margin-top:10px; border:3px solid var(--line);
+  #starMap .clusterTag{ position:absolute; font-size:var(--fs1); letter-spacing:.6px; color:var(--muted); pointer-events:none; }
+  #starMap .mapNode:focus-visible,#starMap .btn:focus-visible{ outline:2px solid var(--cyan); outline-offset:2px; }
+  #starMap .mapInfo{ flex:1 1 auto; min-height:0; overflow-y:auto; padding:var(--s4); display:flex; flex-direction:column; }
+  #starMap .mapInfo .row{ display:flex; align-items:baseline; justify-content:space-between; gap:var(--s2); }
+  #starMap .mapInfo .row b{ font-size:var(--fs3); }
+  #starMap .mapInfo .row span{ font-size:var(--fs2); color:var(--orange); font-weight:700; }
+  #starMap .mapInfo p{ margin:var(--s2) 0; font-size:var(--fs2); line-height:1.6; color:var(--muted); }
+  #starMap .mapInfo .meta{ font-size:var(--fs1); color:var(--cyan); letter-spacing:.4px; margin-bottom:var(--s3); }
+  #starMap #warpBtn{ margin-top:auto; width:100%; min-height:48px; font-size:var(--fs3); font-weight:800; letter-spacing:.6px; }
+
+  /* === 港口面板：分段锚点 + 独立滚动 === */
+  #portPanel .card{ width:min(100%,460px); }
+  #portPanel .jump{ gap:var(--s1); }
+  #portPanel .jump .btn{ min-height:44px; font-size:var(--fs2); }
+  #portPanel .item,#hangarPanel .item{ position:relative; display:flex; align-items:center; gap:var(--s2);
+        padding:var(--s2) var(--s3); margin-bottom:var(--s2); border:var(--bw) solid var(--line);
+        background:var(--panel2); box-shadow:2px 2px 0 var(--shadow);
+        transition:transform var(--d1) var(--ease),border-color var(--d1) var(--ease),background-color var(--d1) var(--ease); }
+  #portPanel .item:hover,#hangarPanel .item:hover{ background:var(--panel3); border-color:var(--cyan); }
+  #hangarPanel .item.sel,#hangarPanel .item.cur,#portPanel .item.done{ border-color:var(--cyan); background:var(--panel3); }
+  #hangarPanel .item.sel::before,#hangarPanel .item.cur::before,#portPanel .item.done::before{
+        content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--cyan); }
+  #portPanel .item .txt,#hangarPanel .item .txt{ flex:1; min-width:0; }
+  #portPanel .item b,#hangarPanel .item b{ display:block; font-size:var(--fs2); font-weight:700; line-height:1.4; }
+  #portPanel .item small,#hangarPanel .item small{ display:block; font-size:var(--fs1); color:var(--muted);
+        margin-top:var(--s1); line-height:1.5; }
+  #portPanel .item .btn,#hangarPanel .item .btn{ flex:0 0 auto; min-height:44px; font-size:var(--fs1); padding:0 var(--s2); }
+
+  /* === 机库面板：固定 3D 预览舞台 + 独立滚动列表 === */
+  #hangarPanel .card{ width:min(100%,460px); }
+  #previewStage{ flex:0 0 auto; position:relative; height:168px; border-bottom:var(--bw) solid var(--line);
+                 /* 赛璐璐硬分界背景：上深靛下亮靛，光源自左上，无柔化渐变 */
                  background:linear-gradient(160deg,#10183c 0%,#10183c 58%,#1a2354 58%,#1a2354 100%);
                  overflow:hidden; touch-action:none; }
   #previewStage canvas{ width:100%; height:100%; display:block; }
-  #previewStage .pvTag{ position:absolute; left:8px; top:6px; pointer-events:none; max-width:76%; }
-  #previewStage .pvTag b{ display:block; font-size:11px; letter-spacing:.6px; color:var(--ink);
-                          text-shadow:2px 2px 0 var(--shadow); }
-  #previewStage .pvTag small{ display:block; font-size:9px; color:var(--glow); margin-top:2px; line-height:1.4; }
-  #previewStage .pvHint{ position:absolute; right:6px; bottom:5px; font-size:8px; color:var(--muted);
+  #previewStage .pvTag{ position:absolute; left:var(--s3); top:var(--s2); pointer-events:none; max-width:82%;
+                        padding:var(--s1) var(--s2); background:rgba(16,22,56,.88); border:var(--bw2) solid var(--line);
+                        box-shadow:2px 2px 0 var(--shadow); }
+  #previewStage .pvTag b{ display:block; font-size:var(--fs2); letter-spacing:.4px; color:var(--ink); }
+  #previewStage .pvTag small{ display:block; font-size:var(--fs1); color:var(--cyan); margin-top:2px; line-height:1.45; }
+  #previewStage .pvHint{ position:absolute; right:var(--s2); bottom:var(--s1); font-size:var(--fs1); color:var(--muted);
+                         background:rgba(16,22,56,.88); border:var(--bw2) solid var(--line); padding:1px var(--s2);
                          letter-spacing:.4px; pointer-events:none; }
-  #previewStage .pvCallout{ position:absolute; left:8px; bottom:5px; font-size:9px; color:var(--coin);
-                            pointer-events:none; opacity:0; transition:opacity .15s; }
+  #previewStage .pvCallout{ position:absolute; left:var(--s3); bottom:var(--s1); font-size:var(--fs2); font-weight:700;
+                            color:var(--gold); background:rgba(16,22,56,.92); border:var(--bw2) solid var(--line);
+                            padding:2px var(--s2); box-shadow:2px 2px 0 var(--shadow); pointer-events:none;
+                            opacity:0; transition:opacity var(--d2) var(--ease); }
   #previewStage .pvCallout.on{ opacity:1; }
-  #hangarPanel .item.hover{ border-color:var(--glow); background:#1b2558; }
-  #hangarPanel .tabs{ display:flex; gap:6px; margin:10px 0; }
-  #hangarPanel .tabs .btn{ flex:1; min-height:44px; font-size:10px; }
-  #hangarPanel .tabs .btn.on{ background:var(--glow); color:#12142b; }
-  #hangarPanel h4{ margin:10px 0 6px; font-size:10px; color:var(--glow); letter-spacing:1px; }
-  #hangarPanel .item{ display:flex; align-items:center; gap:8px; padding:8px; margin-bottom:6px;
-                      border:3px solid var(--line); background:var(--panel2); }
-  #hangarPanel .item.cur{ border-color:var(--coin); }
-  #hangarPanel .item .txt{ flex:1; min-width:0; }
-  #hangarPanel .item b{ display:block; font-size:11px; }
-  #hangarPanel .item small{ display:block; font-size:9px; color:var(--muted); margin-top:2px; line-height:1.5; }
-  #hangarPanel .item .btn{ min-height:44px; font-size:10px; padding:6px 8px; flex:0 0 auto; }
-  #hangarPanel .item .btn:disabled{ opacity:.45; pointer-events:none; }
-  #hangarPanel .slots{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
-  #hangarPanel .slot{ min-height:52px; padding:6px; border:3px solid var(--line); background:var(--panel2);
+  #hangarPanel .tabs{ margin:0; }
+  #hangarPanel .slots{ display:grid; grid-template-columns:repeat(3,1fr); gap:var(--s2); }
+  #hangarPanel .slot{ min-height:64px; padding:var(--s2); border:var(--bw) solid var(--line); background:var(--panel2);
                       text-align:left; color:var(--ink); font:inherit; cursor:pointer; }
-  #hangarPanel .slot b{ display:block; font-size:10px; }
-  #hangarPanel .slot small{ display:block; font-size:9px; color:var(--muted); margin-top:2px; }
+  #hangarPanel .slot:hover{ background:var(--panel3); border-color:var(--cyan); }
+  #hangarPanel .slot.sel{ border-color:var(--cyan); box-shadow:inset 0 0 0 3px rgba(60,230,245,.25); }
+  #hangarPanel .slot b{ display:block; font-size:var(--fs2); }
+  #hangarPanel .slot small{ display:block; font-size:var(--fs1); color:var(--muted); margin-top:2px; }
   #hangarPanel .slot.empty{ background:#12183d; border-style:dashed; }
-  #hangarPanel .tuneRow{ display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:10px; }
-  #hangarPanel .tuneRow span{ flex:0 0 96px; color:var(--muted); }
-  #hangarPanel .tuneRow input{ flex:1; accent-color:#3ce6f5; height:30px; }
-  #hangarPanel .tuneRow b{ flex:0 0 34px; text-align:right; color:var(--glow); font-variant-numeric:tabular-nums; }
-  #hangarPanel .foot{ display:flex; gap:8px; margin-top:10px; }
-  #hangarPanel .foot .btn{ flex:1; min-height:44px; }
-  #mothershipBtn{ position:fixed; z-index:6; right:calc(env(safe-area-inset-right) + 12px);
-                  bottom:calc(env(safe-area-inset-bottom) + 232px); padding:10px 12px;
-                  border:3px solid var(--line); background:var(--coin); color:#12142b;
-                  font:inherit; font-size:11px; font-weight:800; letter-spacing:1px;
-                  box-shadow:4px 4px 0 var(--shadow); display:none; cursor:pointer; touch-action:none; }
-  #mothershipBtn.show{ display:block; }
-  #mothershipBtn small{ display:block; font-size:8px; opacity:.8; }
-  #warpFlash{ position:fixed; z-index:30; inset:0; background:#fff8ee; opacity:0;
-              pointer-events:none; transition:opacity .18s cubic-bezier(.4,0,1,1); }
+  #hangarPanel .tuneRow{ display:flex; align-items:center; gap:var(--s2); margin-bottom:var(--s2); font-size:var(--fs2); }
+  #hangarPanel .tuneRow span{ flex:0 0 100px; color:var(--muted); }
+  #hangarPanel .tuneRow input{ flex:1; accent-color:var(--cyan); height:36px; }
+  #hangarPanel .tuneRow b{ flex:0 0 36px; text-align:right; color:var(--cyan); font-size:var(--fsn); font-variant-numeric:tabular-nums; }
+
+  #warpFlash{ position:fixed; z-index:30; inset:0; background:var(--ink); opacity:0;
+              pointer-events:none; transition:opacity var(--d2) cubic-bezier(.4,0,1,1); }
   #warpFlash.on{ opacity:1; }
-  @media (prefers-reduced-motion: reduce){
-    #starMap,#warpFlash{ transition-duration:.01ms!important; }
-  }
-  #glLost{ position:fixed; z-index:40; inset:0; background:rgba(26,34,86,.96);
-           display:none; align-items:center; justify-content:center; padding:24px;
-           text-align:center; font-size:13px; line-height:1.9; color:var(--ink); }
+  #glLost{ position:fixed; z-index:40; inset:0; background:rgba(16,22,56,.96);
+           display:none; align-items:center; justify-content:center; padding:var(--s6);
+           text-align:center; font-size:var(--fs2); line-height:1.9; color:var(--ink); }
   #glLost.show{ display:flex; }
-  #glLost .box{ max-width:320px; border:4px solid var(--line); background:#fff8ec;
-                box-shadow:6px 6px 0 var(--shadow); padding:18px 20px; }
-  #glLost b{ display:block; font-size:15px; margin-bottom:6px; }
-  #glLost .btn{ margin-top:12px; }
+  #glLost .box{ max-width:320px; border:4px solid var(--line); background:var(--ink); color:var(--line);
+                box-shadow:6px 6px 0 var(--shadow); padding:var(--s4) var(--s6); }
+  #glLost b{ display:block; font-size:var(--fs3); margin-bottom:var(--s2); }
+  #glLost .btn{ margin-top:var(--s3); }
+
   /* BOOST 卡通速度线：硬边白色短斜线，仅推进时显示 */
-  #speedlines{ position:fixed; z-index:4; inset:0; pointer-events:none; opacity:0; transition:opacity .15s; }
+  #speedlines{ position:fixed; z-index:4; inset:0; pointer-events:none; opacity:0; transition:opacity var(--d2); }
   #speedlines.on{ opacity:1; }
   #speedlines i{ position:absolute; display:block; width:3px; height:56px; background:#fff;
                  border:1px solid var(--line); }
@@ -255,107 +265,101 @@
   #speedlines i:nth-child(8){ right:28%;top:10%; transform:rotate(-72deg); height:34px; }
 
   /* === 战斗 HUD：四角布局，中心 60% 净空 === */
-  #vitals,#wallet{ position:fixed; z-index:6; top:calc(env(safe-area-inset-top) + 62px);
-                   padding:6px 8px; font-size:10px; letter-spacing:.4px; pointer-events:none; }
-  #vitals{ left:10px; min-width:154px; }
-  #wallet{ right:10px; min-width:112px; text-align:right; }
-  #vitals .topRow{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  #vitals .lbl{ color:var(--muted); font-size:9px; }
-  #waveBadge{ display:none; background:var(--hp); color:#1a0e08; border:2px solid var(--line);
-              padding:1px 5px; font-size:9px; font-weight:800; letter-spacing:.6px; }
+  #vitals,#wallet{ position:fixed; z-index:6; top:calc(var(--safe-t) + 112px);
+                   padding:var(--s2) var(--s3); font-size:var(--fs1); letter-spacing:.3px; pointer-events:none; }
+  #vitals{ left:var(--s2); min-width:158px; }
+  #wallet{ right:var(--s2); min-width:120px; text-align:right; }
+  #vitals .topRow{ display:flex; align-items:center; justify-content:space-between; gap:var(--s2); }
+  #vitals .lbl{ color:var(--muted); font-size:var(--fs1); }
+  #waveBadge{ display:none; background:var(--hp); color:var(--line); border:var(--bw2) solid var(--line);
+              padding:1px 5px; font-size:var(--fs1); font-weight:800; letter-spacing:.4px; }
   #vitals.alert #waveBadge{ display:inline-block; }
-  #hpNum{ font-size:12px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; }
-  #hpBar{ width:100%; height:11px; border:2px solid var(--line); background:#0d112c;
-          margin-top:4px; position:relative; overflow:hidden; }
+  #hpNum{ font-size:var(--fs3); font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; }
+  #hpBar{ width:100%; height:11px; border:var(--bw2) solid var(--line); background:#0d112c;
+          margin-top:var(--s1); position:relative; overflow:hidden; }
   #hpFill{ height:100%; width:100%; background:var(--hp); transform-origin:left center;
-           transition:transform .12s cubic-bezier(.22,1,.36,1), background-color .12s; }
-  #hpFill.low{ background:var(--hp-lo); }
+           transition:transform var(--d1) var(--ease), background-color var(--d1) var(--ease); }
+  #hpFill.low{ background:var(--orange); }
   #hpBar::after{ content:""; position:absolute; inset:0; pointer-events:none;
-                 background:repeating-linear-gradient(90deg,transparent 0 18px,rgba(18,20,43,.45) 18px 20px); }
-  #weaponBar{ display:none; margin-top:4px; }
+                 background:repeating-linear-gradient(90deg,transparent 0 18px,rgba(11,12,28,.45) 18px 20px); }
+  #weaponBar{ display:none; margin-top:var(--s1); }
   #vitals.alert #weaponBar{ display:block; }
-  #weaponBar .wRow{ display:flex; align-items:center; gap:4px; margin-top:3px; font-size:8px; color:var(--muted); }
+  #weaponBar .wRow{ display:flex; align-items:center; gap:var(--s1); margin-top:2px; font-size:var(--fs1); color:var(--muted); }
   #weaponBar .wRow span{ flex:0 0 28px; }
   #weaponBar .wTrack{ flex:1; height:6px; border:1px solid var(--line); background:#0d112c; overflow:hidden; }
-  #weaponBar .wFill{ height:100%; width:0%; background:var(--glow); }
+  #weaponBar .wFill{ height:100%; width:0%; background:var(--cyan); }
   #weaponBar .wFill.charge{ background:#9ff6ff; }
-  #weaponBar .wFill.hot{ background:var(--accent); }
-  #engineRow{ display:flex; align-items:center; gap:5px; margin-top:4px; font-size:8px; color:var(--muted); }
+  #weaponBar .wFill.hot{ background:var(--orange); }
+  #engineRow{ display:flex; align-items:center; gap:var(--s1); margin-top:var(--s1); font-size:var(--fs1); color:var(--muted); }
   #engineRow span{ flex:0 0 24px; }
   #engineRow .eTrack{ flex:1; height:6px; border:1px solid var(--line); background:#0d112c; overflow:hidden; }
-  #spoolFill{ height:100%; width:0%; background:var(--accent); }
-  #spoolFill.warm{ background:var(--coin); }
-  #spoolFill.ready{ background:var(--mat); }
-  #engineRow b{ flex:0 0 48px; text-align:right; color:var(--coin); font-size:8px; font-variant-numeric:tabular-nums; }
-  #wallet .cr{ font-size:14px; font-weight:800; color:var(--coin);
+  #spoolFill{ height:100%; width:0%; background:var(--orange); }
+  #spoolFill.warm{ background:var(--gold); }
+  #spoolFill.ready{ background:var(--mint); }
+  #engineRow b{ flex:0 0 52px; text-align:right; color:var(--gold); font-size:var(--fs1); font-variant-numeric:tabular-nums; }
+  #wallet .cr{ font-size:var(--fs4); font-weight:800; color:var(--gold);
                font-variant-numeric:tabular-nums; line-height:1.2; }
-  #wallet .cr small{ font-size:9px; opacity:.85; }
-  #wallet .mats{ margin-top:3px; font-size:9px; color:var(--muted);
+  #wallet .cr small{ font-size:var(--fs1); opacity:.85; }
+  #wallet .mats{ margin-top:2px; font-size:var(--fs1); color:var(--muted);
                  font-variant-numeric:tabular-nums; white-space:nowrap; }
-  #wallet .mats i{ font-style:normal; color:var(--mat); }
-  #wallet .mats em{ font-style:normal; color:var(--coin); }
-  #wallet .mats b{ font-style:normal; color:var(--glow); }
+  #wallet .mats i{ font-style:normal; color:var(--mint); }
+  #wallet .mats em{ font-style:normal; color:var(--gold); }
+  #wallet .mats b{ font-style:normal; color:var(--cyan); }
   #lootFeed{ position:fixed; z-index:7; left:50%; transform:translateX(-50%);
-             bottom:calc(env(safe-area-inset-bottom) + 168px); display:none; align-items:center; gap:6px;
-             padding:5px 10px; background:var(--panel); border:3px solid var(--line);
-             box-shadow:3px 3px 0 var(--shadow); font-size:10px; font-weight:800;
+             bottom:calc(var(--safe-b) + 168px); display:none; align-items:center; gap:var(--s2);
+             padding:var(--s1) var(--s3); background:var(--panel); border:var(--bw) solid var(--line);
+             box-shadow:3px 3px 0 var(--shadow); font-size:var(--fs1); font-weight:800;
              letter-spacing:.4px; white-space:nowrap; pointer-events:none; }
   #lootFeed.show{ display:flex; }
-  #lootFeed .gem{ width:10px; height:10px; border:2px solid var(--line); background:var(--coin); }
-  #lootFeed .gem.core{ background:var(--mat); } #lootFeed .gem.dust{ background:var(--glow); }
-  #lootFeed b{ color:var(--coin); font-variant-numeric:tabular-nums; }
+  #lootFeed .gem{ width:10px; height:10px; border:var(--bw2) solid var(--line); background:var(--gold); }
+  #lootFeed .gem.core{ background:var(--mint); } #lootFeed .gem.dust{ background:var(--cyan); }
+  #lootFeed b{ color:var(--gold); font-variant-numeric:tabular-nums; }
   #floatLayer{ position:fixed; z-index:7; inset:0; pointer-events:none; overflow:hidden; }
-  .floatTxt{ position:absolute; transform:translate(-50%,-50%); font-size:11px; font-weight:800;
-             letter-spacing:.5px; color:var(--coin); -webkit-text-stroke:1px var(--line);
+  .floatTxt{ position:absolute; transform:translate(-50%,-50%); font-size:var(--fs2); font-weight:800;
+             letter-spacing:.5px; color:var(--gold); -webkit-text-stroke:1px var(--line);
              text-shadow:2px 2px 0 var(--shadow); white-space:nowrap;
-             animation:floatUp .48s cubic-bezier(.22,1,.36,1) forwards; }
-  .floatTxt.core{ color:var(--mat); } .floatTxt.dust{ color:var(--glow); }
-  .floatTxt.dmg{ color:var(--hp); font-size:13px; }
+             animation:floatUp .48s var(--ease) forwards; }
+  .floatTxt.core{ color:var(--mint); } .floatTxt.dust{ color:var(--cyan); }
+  .floatTxt.dmg{ color:var(--hp); font-size:var(--fs3); }
   @keyframes floatUp{ from{ opacity:1; transform:translate(-50%,-50%); }
                       to{ opacity:0; transform:translate(-50%,calc(-50% - 24px)); } }
   #hitFlash{ position:fixed; z-index:4; inset:0; pointer-events:none; opacity:0;
-             background:rgba(255,74,94,.28); transition:opacity .12s; }
+             background:rgba(255,74,94,.28); transition:opacity var(--d1); }
   #hitFlash.on{ opacity:1; }
-  #skillBtn{ position:fixed; z-index:6; right:calc(env(safe-area-inset-right) + 12px);
-             bottom:calc(env(safe-area-inset-bottom) + 162px); width:88px; padding:8px 6px;
-             border:3px solid var(--line); background:var(--glow); color:#12142b;
-             font:inherit; font-size:11px; font-weight:800; letter-spacing:1px;
-             box-shadow:4px 4px 0 var(--shadow); display:none; cursor:pointer; touch-action:none; }
-  #skillBtn.show{ display:block; }
-  #skillBtn.cd{ background:var(--panel); color:var(--muted); }
-  @media (prefers-reduced-motion: reduce){
-    .floatTxt{ animation-duration:.01ms!important; }
-    #hitFlash{ transition-duration:.01ms!important; }
-  }
 
-  #sheet{ position:fixed; z-index:10; inset:0; background:rgba(10,13,36,.78); display:none;
-          align-items:center; justify-content:center; padding:14px; }
-  #sheet.show{ display:flex; }
-  #sheet .card{ width:100%; max-width:430px; padding:14px; max-height:86vh; overflow:auto; }
-  #sheet h2{ margin:0 0 4px; font-size:14px; letter-spacing:.8px; }
-  #sheet h2 em{ font-style:normal; color:var(--glow); font-size:10px; }
-  #sheet p{ margin:10px 0 4px; font-size:10px; color:var(--glow); letter-spacing:1px; }
-  #sheet ul{ margin:4px 0 0; padding-left:16px; font-size:10px; line-height:1.75; color:var(--ink); }
-  #sheet code{ color:var(--accent); }
-  #sheet .close{ margin-top:12px; width:100%; }
-  #loading{ position:fixed; z-index:20; inset:0; background:#1a2256; display:flex;
-            align-items:center; justify-content:center; flex-direction:column; gap:10px;
-            font-size:12px; letter-spacing:2px; color:var(--glow); }
+  /* === 规格弹窗 === */
+  #sheet .card{ width:min(100%,440px); height:min(88dvh,760px); padding:0; display:flex; flex-direction:column; overflow:hidden; }
+  #sheet .sheetBody{ flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:var(--s4); }
+  #sheet h2{ margin:0 0 var(--s2); font-size:var(--fs4); font-weight:800; letter-spacing:.5px; }
+  #sheet h2 em{ font-style:normal; color:var(--cyan); font-size:var(--fs2); }
+  #sheet p{ margin:var(--s4) 0 var(--s1); font-size:var(--fs2); color:var(--cyan); letter-spacing:.8px; font-weight:700; }
+  #sheet p:first-child{ margin-top:0; }
+  #sheet ul{ margin:0; padding-left:var(--s4); font-size:var(--fs2); line-height:1.65; color:var(--ink); }
+  #sheet li{ margin-bottom:var(--s2); }
+  #sheet code{ color:var(--orange); }
+  #sheet .close{ flex:0 0 auto; margin:0; min-height:48px; font-size:var(--fs3);
+                 border:0; border-top:var(--bw) solid var(--line); box-shadow:none; }
+  #loading{ position:fixed; z-index:20; inset:0; background:var(--bg); display:flex;
+            align-items:center; justify-content:center; flex-direction:column; gap:var(--s3);
+            font-size:var(--fs3); letter-spacing:2px; color:var(--cyan); }
   #loading.hide{ display:none; }
   .blink{ animation:bk 1s steps(2,start) infinite; }
   @keyframes bk{ to{ opacity:.25; } }
+
   @media (max-width:600px){
-    #brand{ padding:6px 8px; } #brand .t{ font-size:10px; letter-spacing:.2px; }
-    #brand .s{ font-size:8px; }
-    #tools{ gap:0; flex-wrap:wrap; justify-content:flex-end; max-width:150px; }
-    .btn{ padding:5px 8px; font-size:9px; }
-    .chip{ padding:6px 7px; font-size:9px; }
-    #vitals,#wallet{ top:calc(env(safe-area-inset-top) + 106px); }
-    #caption{ top:calc(env(safe-area-inset-top) + 174px); max-width:196px; }
-    #toast{ top:calc(env(safe-area-inset-top) + 258px); }
+    #brand{ padding:var(--s2); } #brand .t{ font-size:var(--fs2); letter-spacing:.2px; }
+    #brand .s{ font-size:var(--fs1); }
+    #caption{ top:calc(var(--safe-t) + 186px); max-width:196px; }
+    #toast{ top:calc(var(--safe-t) + 250px); }
   }
   @media (min-width:760px){
+    .dlg,#starMap .mapCard,#portPanel .card,#hangarPanel .card,#sheet .card{ height:min(88dvh,800px); }
+    #previewStage{ height:208px; }
     #stick{ left:26px; bottom:28px; } #boost{ right:28px; bottom:40px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{ animation-duration:.01ms!important; animation-iteration-count:1!important;
+      transition-duration:.01ms!important; scroll-behavior:auto!important; }
   }
 </style>
 </head>
@@ -365,14 +369,14 @@
 <div id="top">
   <div id="brand" class="panel">
     <div class="t">星港 <b>PICO-07</b> // CEL VOYAGE</div>
-    <div class="s">赛璐璐风格 · 美术规格验证 DEMO</div>
+    <div class="s">破碎星环 · 边境航行</div>
   </div>
   <div id="tools">
     <button class="btn" id="mapBtn" aria-label="打开星域航图">星图</button>
     <button class="btn" id="soundBtn" aria-label="音效开关">音效 开</button>
-    <button class="btn" id="perfBtn">画质 高</button>
+    <button class="btn" id="perfBtn" aria-label="画质档位">画质 高</button>
     <button class="btn" id="alertBtn" aria-label="切换警报态">警报</button>
-    <button class="btn" id="specBtn">规格</button>
+    <button class="btn" id="specBtn" aria-label="规格与操作说明">规格</button>
   </div>
 </div>
 
@@ -420,60 +424,63 @@
 <button id="skillBtn">齐射</button>
 <button id="mothershipBtn">母舰<small>机库</small></button>
 
-<div id="sheet">
+<div id="sheet" role="dialog" aria-modal="true" aria-label="规格与操作说明">
   <div class="card panel">
-    <h2>赛璐璐风格圣经 v1 <em>/ CEL ANCHOR</em></h2>
-    <p>轮廓 · 描边</p>
-    <ul>
-      <li><b>分级描边</b>：主体外轮廓 <code>0.080</code> 世界单位、小零件 <code>0.040</code>，近黑 <code>#0B0C1C</code>；沿法线外扩并做实例三轴缩放逆补偿，保证等宽</li>
-      <li>高密集群（星球）改用整体轮廓球壳，避免逐块描边形成杂乱网格线；自发光舷窗、引擎焰不描边</li>
-    </ul>
-    <p>明暗 · 色相</p>
-    <ul>
-      <li><b>3 阶硬边光</b>：亮面 100% / 中间调 72% / 暗面 46%，边界锐利无过渡</li>
-      <li><b>色相偏移</b>：亮面推暖黄 <code>(1.06,1.02,0.92)</code>，暗面推冷紫蓝 <code>(0.80,0.84,1.18)</code>，不用纯灰阶压暗</li>
-      <li>硬边高光带（specular step）+ 背光侧硬边逆光 rim，强调立体块面</li>
-    </ul>
-    <p>色彩 · 比例</p>
-    <ul>
-      <li>背景深靛蓝 <code>#1A2256</code> + 大色块卡通星云；主体奶白 <code>#FFF6E8</code></li>
-      <li>同屏高饱和色锁定三色：<code>活力橙 #FF7B3D</code> + <code>能源青 #3CE6F5</code> + <code>暖白</code></li>
-      <li>船员 3 头身 Q 版、大面罩高光；飞船约 3 个角色高；HUD 同步粗黑边 + 硬投影</li>
-    </ul>
-    <p>资产清单 · 场景规模</p>
-    <ul>
-      <li><b>飞船</b>：PICO-07 探索艇、「堡垒级」战列巡洋舰「阿卡迪亚」（双联主炮 × 4 / 引擎阵列）、3 架护航拦截机、工业运输舰「驮兽」</li>
-      <li><b>天体</b>：苍蓝 Ⅳ（生物群系 / 云层 / 环）、气态巨行星「赫利俄斯」（条纹带 / 风暴眼 / 双层环 / 双卫星）、熔岩行星「赤炉」（发光裂隙 / 破碎岩环）、恒星 + 脉冲星</li>
-      <li><b>行星工程</b>：戴森聚能环、轨道电梯与升降舱、轨道防御炮台 × 3、环带采矿平台 × 2</li>
-      <li><b>空间站与停机坪</b>：「灯塔」旋转居住环、像素太阳能板、D-01 停机坪（警示框 / H 标 / 四角呼吸引导灯 / 折叠机械臂 / 补给光柱）</li>
-    </ul>
-    <p>操作 · 调参</p>
-    <ul>
-      <li>手机：左下摇杆移动 / BOOST 加速 / 空白拖动转视角；桌面：WASD + Shift + 鼠标拖拽 + 滚轮</li>
-      <li>靠近「灯塔」空间站时右下出现 <code>停靠</code>：自动对接停机坪、补满能量，船员加速挥手迎接；飞离星港后右下切换为 <code>返航</code>，一键自动导航回港</li>
-      <li>航行区半径 <code>240 / 300</code>（巨物，英雄 <code>150 / 190</code>），覆盖全部天体、据点与双向星门；进入外围后星流柔和减速，推摇杆可随时打断返航。天体均有实体碰撞，赫利俄斯恒星日冕会持续灼烧船体</li>
-      <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
-      <li>本弹窗底部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格；镜头焦点与比例预设也收纳于此，主画面不出现切视角按钮</li>
-      <li><b>比例预设（英雄 / 分层巨物）</b>：只改 Group 缩放与坐标、镜头参数、碰撞半径与描边系数，<b>不重建几何、不增加绘制批次与内存</b>。巨物预设中玩家艇 <code>0.46×</code>（小于敌机 <code>1.9–3.4×</code>）、苍蓝 Ⅳ <code>3.5×</code>、「灯塔」空间站 <code>3.0×</code>、「阿卡迪亚」<code>2.5×</code>，近景镜头贴拍保持操作读性；空间站与战舰新增舷窗灯带、散热片、八棱桁架与分段装甲细节，共用立方体 / 八棱柱 / 锥台 / 棱面四类共享基元</li>
-      <li><b>星域航图与双向星门</b>：顶部 <code>星图</code> 打开全屏节点航图，选择目标星域后 0.8s 白闪跃迁；两个星域整组显隐、坐标归零，内存只驻留当前星域。灯塔星区有星门 α-00、赫利俄斯有星门 Ω-01，靠近任一星门 20 单位内出现「星门」按钮直接双向跃迁，无需开星图。也可用 <code>?sector=helios</code> 直达</li>
-      <li><b>阿卡迪亚移动前哨 · 舰队机库</b>：战列巡洋舰「阿卡迪亚」跨星域共享，灯塔驻泊舰队侧翼、跃迁时随行驻泊赫利俄斯星门外侧；靠近出现「母舰」按钮，机库含 <code>4 泊位停舰场</code>（真实停泊玩家舰体缩略模型）、舰船展销（护卫 / 采矿 / 工程级）、组件槽位换装（机械枪 / 脉冲炮 / 导弹舱 / 矢量推进器 / 护盾电容 / 牵引货舱，<b>装卸即改 3D 外形</b>）、射速↔威力与推力↔节能调教（受功耗预算约束）、舰队调用（原舰自动返航入位）、2 艘无人运输舰自动回收战利品、母舰船坞维修与一键跃迁</li>
-      <li><b>世界据点 · 委托闭环</b>：3 支固定巡逻队（灯塔「碎星掠袭队」、赫利俄斯「赤炉封锁哨」「环带劫掠群」）带封锁信标常驻巡航，雷达橙点与 3D 菱形标记定位；靠近 <code>24</code> 单位进入警报态（母舰 28 单位内为安全区），摧毁全部敌机与核心即结束。靠近灯塔空间站点「停靠」打开委托板与补给：接委托 → 清据点自动结算 <code>CR</code> 与势力声望 → 修船 / 火控校准 / 齐射装填 / 燃料补给。自动瞄准、受击闪白、血条、爆破碎片与三类材料掉落全保留，舰队与进度本地保存</li>
-      <li><b>机库 3D 预览与武器手感</b>：机库顶部独立小视口实时渲染当前舰 / 展销舰外形与参数；悬停组件高亮飞船上的实际挂点（未装组件显示预装幽灵框），悬停购舰条目即时预览。武器具备独立蓄能、热量累积与过热锁定，炮口闪光、后坐、镜头震动与 HUD 状态条同步</li>
-      <li><b>星团商路与舰船谱系</b>：玩家自偏远「破碎星环」起步，灯塔星港仅供应低阶货架；跃迁赫利俄斯后可购买「子午商队准入许可」，逐步解锁 7 种体型差异显著的舰船（含超大型慢速「驮兽级」、7 槽脆皮「游隼级」、战略巨舰「堡垒级」）与相位护盾 / 电容增幅器。人类联邦、自由矿工工会、星环自治阵线与外星虚裔议会构成势力格局，星图保留通往子午贸易带与曙光核心区的未开放航点</li>
-    </ul>
-    <div class="debugTitle">镜头焦点 · 调试选项</div>
-    <div id="focus">
-      <button class="chip on" data-f="ship">飞船</button>
-      <button class="chip" data-f="station">空间站</button>
-      <button class="chip" data-f="pad">停机坪</button>
-      <button class="chip" data-f="planet">星球</button>
-      <button class="chip" data-f="mega">行星工程</button>
-      <button class="chip" data-f="warship">战舰</button>
-      <button class="chip" data-f="giant">巨行星</button>
-      <button class="chip" data-f="lava">熔岩星</button>
-      <button class="chip" data-f="crew">船员</button>
-      <button class="chip fx" id="tuneBtn">描边 粗</button>
-      <button class="chip on" id="scaleBtn">比例 巨物</button>
+    <div class="dlg-head"><b>赛璐璐风格圣经 v1</b><em>/ CEL ANCHOR</em>
+      <button class="btn" id="closeHeadBtn">返回</button></div>
+    <div class="sheetBody ui-scroll">
+      <p>轮廓 · 描边</p>
+      <ul>
+        <li><b>分级描边</b>：主体外轮廓 <code>0.080</code> 世界单位、小零件 <code>0.040</code>，近黑 <code>#0B0C1C</code>；沿法线外扩并做实例三轴缩放逆补偿，保证等宽</li>
+        <li>高密集群（星球）改用整体轮廓球壳，避免逐块描边形成杂乱网格线；自发光舷窗、引擎焰不描边</li>
+      </ul>
+      <p>明暗 · 色相</p>
+      <ul>
+        <li><b>3 阶硬边光</b>：亮面 100% / 中间调 72% / 暗面 46%，边界锐利无过渡</li>
+        <li><b>色相偏移</b>：亮面推暖黄 <code>(1.06,1.02,0.92)</code>，暗面推冷紫蓝 <code>(0.80,0.84,1.18)</code>，不用纯灰阶压暗</li>
+        <li>硬边高光带（specular step）+ 背光侧硬边逆光 rim，强调立体块面</li>
+      </ul>
+      <p>色彩 · 比例</p>
+      <ul>
+        <li>背景深靛蓝 <code>#1A2256</code> + 大色块卡通星云；主体奶白 <code>#FFF6E8</code></li>
+        <li>同屏高饱和色锁定三色：<code>活力橙 #FF7B3D</code> + <code>能源青 #3CE6F5</code> + <code>暖白</code></li>
+        <li>船员 3 头身 Q 版、大面罩高光；飞船约 3 个角色高；HUD 同步粗黑边 + 硬投影</li>
+      </ul>
+      <p>资产清单 · 场景规模</p>
+      <ul>
+        <li><b>飞船</b>：PICO-07 探索艇、「堡垒级」战列巡洋舰「阿卡迪亚」（双联主炮 × 4 / 引擎阵列）、3 架护航拦截机、工业运输舰「驮兽」</li>
+        <li><b>天体</b>：苍蓝 Ⅳ（生物群系 / 云层 / 环）、气态巨行星「赫利俄斯」（条纹带 / 风暴眼 / 双层环 / 双卫星）、熔岩行星「赤炉」（发光裂隙 / 破碎岩环）、恒星 + 脉冲星</li>
+        <li><b>行星工程</b>：戴森聚能环、轨道电梯与升降舱、轨道防御炮台 × 3、环带采矿平台 × 2</li>
+        <li><b>空间站与停机坪</b>：「灯塔」旋转居住环、像素太阳能板、D-01 停机坪（警示框 / H 标 / 四角呼吸引导灯 / 折叠机械臂 / 补给光柱）</li>
+      </ul>
+      <p>操作 · 调参</p>
+      <ul>
+        <li>手机：左下摇杆移动 / BOOST 加速 / 空白拖动转视角；桌面：WASD + Shift + 鼠标拖拽 + 滚轮</li>
+        <li>靠近「灯塔」空间站时右下出现 <code>停靠</code>：自动对接停机坪、补满能量，船员加速挥手迎接；飞离星港后右下切换为 <code>返航</code>，一键自动导航回港</li>
+        <li>航行区半径 <code>240 / 300</code>（巨物，英雄 <code>150 / 190</code>），覆盖全部天体、据点与双向星门；进入外围后星流柔和减速，推摇杆可随时打断返航。天体均有实体碰撞，赫利俄斯恒星日冕会持续灼烧船体</li>
+        <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
+        <li>本弹窗底部「描边 粗 / 细」可实时对比轮廓权重，用于锁定最终规格；镜头焦点与比例预设也收纳于此，主画面不出现切视角按钮</li>
+        <li><b>比例预设（英雄 / 分层巨物）</b>：只改 Group 缩放与坐标、镜头参数、碰撞半径与描边系数，<b>不重建几何、不增加绘制批次与内存</b>。巨物预设中玩家艇 <code>0.46×</code>（小于敌机 <code>1.9–3.4×</code>）、苍蓝 Ⅳ <code>3.5×</code>、「灯塔」空间站 <code>3.0×</code>、「阿卡迪亚」<code>2.5×</code>，近景镜头贴拍保持操作读性；空间站与战舰新增舷窗灯带、散热片、八棱桁架与分段装甲细节，共用立方体 / 八棱柱 / 锥台 / 棱面四类共享基元</li>
+        <li><b>星域航图与双向星门</b>：顶部 <code>星图</code> 打开全屏节点航图，选择目标星域后 0.8s 白闪跃迁；两个星域整组显隐、坐标归零，内存只驻留当前星域。灯塔星区有星门 α-00、赫利俄斯有星门 Ω-01，靠近任一星门 20 单位内出现「星门」按钮直接双向跃迁，无需开星图。也可用 <code>?sector=helios</code> 直达</li>
+        <li><b>阿卡迪亚移动前哨 · 舰队机库</b>：战列巡洋舰「阿卡迪亚」跨星域共享，灯塔驻泊舰队侧翼、跃迁时随行驻泊赫利俄斯星门外侧；靠近出现「母舰」按钮，机库含 <code>4 泊位停舰场</code>（真实停泊玩家舰体缩略模型）、舰船展销（护卫 / 采矿 / 工程级）、组件槽位换装（机械枪 / 脉冲炮 / 导弹舱 / 矢量推进器 / 护盾电容 / 牵引货舱，<b>装卸即改 3D 外形</b>）、射速↔威力与推力↔节能调教（受功耗预算约束）、舰队调用（原舰自动返航入位）、2 艘无人运输舰自动回收战利品、母舰船坞维修与一键跃迁</li>
+        <li><b>世界据点 · 委托闭环</b>：3 支固定巡逻队（灯塔「碎星掠袭队」、赫利俄斯「赤炉封锁哨」「环带劫掠群」）带封锁信标常驻巡航，雷达橙点与 3D 菱形标记定位；靠近 <code>24</code> 单位进入警报态（母舰 28 单位内为安全区），摧毁全部敌机与核心即结束。靠近灯塔空间站点「停靠」打开委托板与补给：接委托 → 清据点自动结算 <code>CR</code> 与势力声望 → 修船 / 火控校准 / 齐射装填 / 燃料补给。自动瞄准、受击闪白、血条、爆破碎片与三类材料掉落全保留，舰队与进度本地保存</li>
+        <li><b>机库 3D 预览与武器手感</b>：机库顶部固定小视口实时渲染当前舰 / 展销舰外形与参数；悬停组件高亮飞船上的实际挂点（未装组件显示预装幽灵框），悬停购舰条目即时预览。预览舞台常驻首屏，不随列表滚动。武器具备独立蓄能、热量累积与过热锁定，炮口闪光、后坐、镜头震动与 HUD 状态条同步</li>
+        <li><b>星团商路与舰船谱系</b>：玩家自偏远「破碎星环」起步，灯塔星港仅供应低阶货架；跃迁赫利俄斯后可购买「子午商队准入许可」，逐步解锁 7 种体型差异显著的舰船（含超大型慢速「驮兽级」、7 槽脆皮「游隼级」、战略巨舰「堡垒级」）与相位护盾 / 电容增幅器。人类联邦、自由矿工工会、星环自治阵线与外星虚裔议会构成势力格局，星图保留通往子午贸易带与曙光核心区的未开放航点</li>
+      </ul>
+      <div class="debugTitle">镜头焦点 · 调试选项</div>
+      <div id="focus">
+        <button class="chip on" data-f="ship">飞船</button>
+        <button class="chip" data-f="station">空间站</button>
+        <button class="chip" data-f="pad">停机坪</button>
+        <button class="chip" data-f="planet">星球</button>
+        <button class="chip" data-f="mega">行星工程</button>
+        <button class="chip" data-f="warship">战舰</button>
+        <button class="chip" data-f="giant">巨行星</button>
+        <button class="chip" data-f="lava">熔岩星</button>
+        <button class="chip" data-f="crew">船员</button>
+        <button class="chip fx" id="tuneBtn">描边 粗</button>
+        <button class="chip on" id="scaleBtn">比例 巨物</button>
+      </div>
     </div>
     <button class="btn close" id="closeBtn">返回航行</button>
   </div>
@@ -497,7 +504,7 @@
         <circle cx="176" cy="92" r="4" fill="#ff7b3d" stroke="#12142b" stroke-width="2"/>
       </svg>
       <div class="clusterTag" style="left:6%;top:5%">破碎星环 · 边境</div>
-      <div class="clusterTag" style="left:52%;top:5%">子午贸易带 · 未探明</div>
+      <div class="clusterTag" style="left:48%;top:88%">子午贸易带 · 未探明</div>
       <button class="mapNode cur" data-s="lighthouse" style="left:28%;top:68%">
         <span class="dot"></span><b>灯塔星区</b><small>边境 · 母港</small>
       </button>
@@ -511,7 +518,7 @@
         <span class="dot"></span><b>曙光核心</b><small>需联邦许可</small>
       </button>
     </div>
-    <div class="mapInfo panel">
+    <div class="mapInfo">
       <div class="row"><b id="mapName">赫利俄斯星系</b><span id="mapDanger">危险度 · 警报</span></div>
       <p id="mapDesc">恒星「赫利俄斯 A」与三颗公转行星构成的恒星系，含跃迁星门与采矿前哨。</p>
       <div class="meta" id="mapMeta">星域地标：恒星 / 熔炉 b / 蔚蓝 c / 环带 d / 星门 Ω-01</div>
@@ -521,34 +528,42 @@
 </div>
 <div id="warpFlash"></div>
 <div id="portPanel">
-  <div class="card panel">
-    <div class="head"><b>灯塔星港 · 委托与补给</b><em>CR <span id="portCr">0</span></em>
+  <div class="card panel dlg">
+    <div class="dlg-head"><b>灯塔星港 · 委托与补给</b><em>CR <span id="portCr">0</span></em>
       <button class="btn" id="portClose">关闭</button></div>
-    <h4>委托板</h4><div id="questList"></div>
-    <h4>舰船补给</h4><div id="shopList"></div>
-    <h4>势力与中立机构</h4><div id="factionList"></div>
-    <h4>商路 · 燃料</h4><div id="routeList"></div>
-    <div class="foot"><button class="btn" id="dockNow">对接停机坪</button>
+    <div class="seg jump" role="navigation" aria-label="星港分区">
+      <button class="btn on" data-jump="quest">委托</button>
+      <button class="btn" data-jump="shop">补给</button>
+      <button class="btn" data-jump="faction">势力</button>
+      <button class="btn" data-jump="route">商路</button>
+    </div>
+    <div class="ui-scroll" id="portBody">
+      <div class="sectTitle" id="secQuest">委托板</div><div id="questList"></div>
+      <div class="sectTitle" id="secShop">舰船补给</div><div id="shopList"></div>
+      <div class="sectTitle" id="secFaction">势力与中立机构</div><div id="factionList"></div>
+      <div class="sectTitle" id="secRoute">商路 · 燃料</div><div id="routeList"></div>
+    </div>
+    <div class="dlg-foot"><button class="btn" id="dockNow">对接停机坪</button>
       <button class="btn on" id="portLaunch">出航</button></div>
   </div>
 </div>
 <div id="hangarPanel" role="dialog" aria-modal="true" aria-label="阿卡迪亚母舰机库">
-  <div class="card panel">
-    <div class="head"><b>阿卡迪亚 · 移动前哨机库</b><em>CR <span id="hangarCr">0</span></em>
+  <div class="card panel dlg">
+    <div class="dlg-head"><b>阿卡迪亚 · 移动前哨机库</b><em>CR <span id="hangarCr">0</span></em>
       <button class="btn" id="hangarClose">关闭</button></div>
-    <div id="previewStage">
+    <div id="previewStage" aria-label="舰船 3D 预览舞台">
       <canvas id="previewCv"></canvas>
       <div class="pvTag"><b id="pvName">PICO-07 · 侦察级</b><small id="pvSpec">船体 80 · 3 槽 · 功耗 6</small></div>
       <div class="pvCallout" id="pvCallout"></div>
-      <div class="pvHint">拖动旋转 · 悬停组件高亮挂点</div>
+      <div class="pvHint">拖动旋转</div>
     </div>
-    <div class="tabs">
-      <button class="btn on" data-tab="fleet">舰队</button>
-      <button class="btn" data-tab="fit">改装</button>
-      <button class="btn" data-tab="ops">调度</button>
+    <div class="seg tabs" role="tablist">
+      <button class="btn on" data-tab="fleet" role="tab">舰队</button>
+      <button class="btn" data-tab="fit" role="tab">改装</button>
+      <button class="btn" data-tab="ops" role="tab">调度</button>
     </div>
-    <div id="hangarBody"></div>
-    <div class="foot"><button class="btn" id="carrierWarp">母舰跃迁</button>
+    <div class="ui-scroll" id="hangarBody"></div>
+    <div class="dlg-foot"><button class="btn" id="carrierWarp">母舰跃迁</button>
       <button class="btn on" id="hangarLaunch">出航</button></div>
   </div>
 </div>
@@ -2238,6 +2253,7 @@ tuneBtn.addEventListener('click',()=>{
 const sheet=document.getElementById('sheet');
 document.getElementById('specBtn').addEventListener('click',()=>sheet.classList.add('show'));
 document.getElementById('closeBtn').addEventListener('click',()=>sheet.classList.remove('show'));
+document.getElementById('closeHeadBtn').addEventListener('click',()=>sheet.classList.remove('show'));
 sheet.addEventListener('click',e=>{ if(e.target===sheet) sheet.classList.remove('show'); });
 
 const stick=document.getElementById('stick'), knob=document.getElementById('knob');
@@ -3238,13 +3254,15 @@ function itemRow(title,sub,btnText,onClick,cur=false,dis=false,hooks=null){
   const btn=document.createElement('button'); btn.className='btn'; btn.textContent=btnText;
   btn.disabled=!!dis; if(onClick) btn.addEventListener('click',onClick);
   if(hooks){
-    if(hooks.enter){ row.addEventListener('pointerenter',hooks.enter); row.addEventListener('focusin',hooks.enter); }
-    if(hooks.leave){ row.addEventListener('pointerleave',hooks.leave); row.addEventListener('focusout',hooks.leave); }
-    if(hooks.click) row.addEventListener('click',hooks.click);
+    const mark=(on)=>{ if(!cur) row.classList.toggle('sel',!!on); };
+    if(hooks.enter){ const f=()=>{ mark(true); hooks.enter(); }; row.addEventListener('pointerenter',f); row.addEventListener('focusin',f); }
+    if(hooks.leave){ const f=()=>{ mark(false); hooks.leave(); }; row.addEventListener('pointerleave',f); row.addEventListener('focusout',f); }
+    if(hooks.click){ const f=()=>{ mark(true); hooks.click(); }; row.addEventListener('click',f); }
   }
   row.appendChild(txt); row.appendChild(btn); return row;
 }
 function renderHangar(){
+  const keepScroll=hangarBody.scrollTop;
   document.getElementById('hangarCr').textContent=credits.toLocaleString('en-US');
   hangarPanel.querySelectorAll('.tabs .btn').forEach(b=>b.classList.toggle('on',b.dataset.tab===hangarTab));
   hangarBody.textContent='';
@@ -3284,8 +3302,7 @@ function renderHangar(){
     const grid=document.createElement('div'); grid.className='slots';
     for(let i=0;i<T.s;i++){
       const k=cur.slots[i], m=MODULES[k], b=document.createElement('button');
-      b.className='slot'+(m?'':' empty')+(i===pendingSlot?' cur':'');
-      b.style.borderColor=i===pendingSlot?'var(--coin)':'var(--line)';
+      b.className='slot'+(m?'':' empty')+(i===pendingSlot?' sel':'');
       const bb=document.createElement('b'), ss=document.createElement('small');
       bb.textContent=(i+1)+'. '+(m?m.n:'空槽'); ss.textContent=m?(m.cat+' · '+m.power+' 功耗'):'点击装配';
       b.appendChild(bb); b.appendChild(ss);
@@ -3350,11 +3367,12 @@ function renderHangar(){
       '阿卡迪亚随星门跃迁，当前停舰场 '+fleet.length+'/4 泊位', '已驻泊',
       null,false,true));
   }
+  hangarBody.scrollTop=keepScroll;
 }
 document.getElementById('hangarClose').addEventListener('click',()=>{ sfx.click(); closeHangar(); });
 document.getElementById('hangarLaunch').addEventListener('click',()=>{ sfx.click(); closeHangar(); });
 hangarPanel.querySelectorAll('.tabs .btn').forEach(b=>b.addEventListener('click',()=>{
-  audioInit(); sfx.click(); hangarTab=b.dataset.tab; renderHangar();
+  audioInit(); sfx.click(); hangarTab=b.dataset.tab; hangarBody.scrollTop=0; renderHangar();
 }));
 document.getElementById('carrierWarp').addEventListener('click',()=>{
   sfx.click(); closeHangar(); startWarp(sectorId==='lighthouse'?'helios':'lighthouse');
@@ -3370,6 +3388,7 @@ function openPort(){
 }
 function closePort(){ portPanel.classList.remove('show'); }
 function renderPort(){
+  const portBody=document.getElementById('portBody'), keepScroll=portBody.scrollTop;
   document.getElementById('portCr').textContent=credits.toLocaleString('en-US');
   questList.textContent='';
   OUTPOSTS.forEach((o,i)=>{
@@ -3449,7 +3468,18 @@ function renderPort(){
       showToast('已取得子午商队准入 · 高阶舰船与组件开放');
     },
     false,!!tradePermit||sectorId!=='helios'||credits<permitCost));
+  portBody.scrollTop=keepScroll;
 }
+portPanel.querySelectorAll('.jump .btn').forEach(b=>b.addEventListener('click',()=>{
+  audioInit(); sfx.click();
+  portPanel.querySelectorAll('.jump .btn').forEach(x=>x.classList.toggle('on',x===b));
+  const portBody=document.getElementById('portBody');
+  const sec=document.getElementById('sec'+b.dataset.jump.charAt(0).toUpperCase()+b.dataset.jump.slice(1));
+  if(sec){
+    const top=sec.getBoundingClientRect().top-portBody.getBoundingClientRect().top+portBody.scrollTop-12;
+    portBody.scrollTo({top:Math.max(0,top),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  }
+}));
 document.getElementById('portClose').addEventListener('click',()=>{ sfx.click(); closePort(); });
 document.getElementById('portLaunch').addEventListener('click',()=>{ sfx.click(); closePort(); });
 document.getElementById('dockNow').addEventListener('click',()=>{
