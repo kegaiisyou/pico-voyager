@@ -90,6 +90,7 @@
           font:inherit; font-size:11px; font-weight:800; letter-spacing:1px; cursor:pointer;
           box-shadow:4px 4px 0 var(--shadow); touch-action:none; }
   #boost.on{ background:var(--glow); transform:translate(2px,2px); box-shadow:2px 2px 0 var(--shadow); }
+  #boost.warm{ background:var(--panel); color:var(--coin); border-color:var(--coin); }
   #boost small{ display:block; font-size:8px; font-weight:700; opacity:.8; margin-top:2px; }
   #dock,#returnBtn{ position:fixed; z-index:6; right:calc(env(safe-area-inset-right) + 12px);
          bottom:calc(env(safe-area-inset-bottom) + 162px); width:88px; padding:8px 6px;
@@ -279,6 +280,13 @@
   #weaponBar .wFill{ height:100%; width:0%; background:var(--glow); }
   #weaponBar .wFill.charge{ background:#9ff6ff; }
   #weaponBar .wFill.hot{ background:var(--accent); }
+  #engineRow{ display:flex; align-items:center; gap:5px; margin-top:4px; font-size:8px; color:var(--muted); }
+  #engineRow span{ flex:0 0 24px; }
+  #engineRow .eTrack{ flex:1; height:6px; border:1px solid var(--line); background:#0d112c; overflow:hidden; }
+  #spoolFill{ height:100%; width:0%; background:var(--accent); }
+  #spoolFill.warm{ background:var(--coin); }
+  #spoolFill.ready{ background:var(--mat); }
+  #engineRow b{ flex:0 0 48px; text-align:right; color:var(--coin); font-size:8px; font-variant-numeric:tabular-nums; }
   #wallet .cr{ font-size:14px; font-weight:800; color:var(--coin);
                font-variant-numeric:tabular-nums; line-height:1.2; }
   #wallet .cr small{ font-size:9px; opacity:.85; }
@@ -371,6 +379,7 @@
 <div id="vitals" class="panel">
   <div class="topRow"><span class="lbl">船体 HULL</span><span id="waveBadge">探索</span><b id="hpNum">100/100</b></div>
   <div id="hpBar"><div id="hpFill"></div></div>
+  <div id="engineRow"><span>引擎</span><div class="eTrack"><div id="spoolFill"></div></div><b id="massTag">M1 · 0.0s</b></div>
   <div id="weaponBar"></div>
 </div>
 <div id="wallet" class="panel">
@@ -582,7 +591,7 @@ window.THREE={ACESFilmicToneMapping:et,AddEquation:y,AddOperation:J,AdditiveAnim
 
 // === 赛璐璐调色板 ===
 const P = {
-  bg:0x1a2256, fog:0x222c6b, accent:0xff7b3d, glow:0x3ce6f5,
+  bg:0x121838, fog:0x19204c, accent:0xff7b3d, glow:0x3ce6f5,
   hull:0xfff6e8, metal:0x8293b8, dark:0x303a60, sea:0x2c88c9, land:0x55b36d,
   mountain:0xb6966a, ice:0xf2fbff, sun:0xfff0b8, fill:0x9ec4ff, neb:0x6b6ce0,
   ink:0x0b0c1c, warn:0xffc83d, lava:0xff522e, ember:0xffa24a,
@@ -691,32 +700,24 @@ const starTex = pixTexture(pixCanvas(8,(g)=>{
   g.fillStyle='#3ce6f5'; g.fillRect(3,3,2,2);
 }));
 
-// === 分级描边（主体 0.080 / 细节 0.040，共享 instanceMatrix） ===
-const outlineMats = {
-  major: new THREE.ShaderMaterial({
-    uniforms:{ uWidth:{ value:.080 }, uColor:{ value:new THREE.Color(P.ink) } },
+// === 三级描边（主体 0.080 / 细节 0.036 / 微件 0.020，共享 instanceMatrix） ===
+function makeOutlineMat(width){
+  return new THREE.ShaderMaterial({
+    uniforms:{ uWidth:{ value:width }, uColor:{ value:new THREE.Color(P.ink) } },
     vertexShader:`uniform float uWidth; void main(){
       vec3 sc=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
       vec3 p=position+normal*(uWidth/max(sc,vec3(0.001)));
       gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.0); }`,
     fragmentShader:`uniform vec3 uColor; void main(){ gl_FragColor=vec4(uColor,1.0); }`,
     side:THREE.BackSide, fog:false
-  }),
-  detail: new THREE.ShaderMaterial({
-    uniforms:{ uWidth:{ value:.040 }, uColor:{ value:new THREE.Color(P.ink) } },
-    vertexShader:`uniform float uWidth; void main(){
-      vec3 sc=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-      vec3 p=position+normal*(uWidth/max(sc,vec3(0.001)));
-      gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(p,1.0); }`,
-    fragmentShader:`uniform vec3 uColor; void main(){ gl_FragColor=vec4(uColor,1.0); }`,
-    side:THREE.BackSide, fog:false
-  })
-};
+  });
+}
+const outlineBase={ major:.080, detail:.036, fine:.020 };
+const outlineMats={ major:makeOutlineMat(.080), detail:makeOutlineMat(.036), fine:makeOutlineMat(.020) };
 let outlineScale = 1;
 function setOutlineScale(v){
   outlineScale = v;
-  outlineMats.major.uniforms.uWidth.value = .080*v;
-  outlineMats.detail.uniforms.uWidth.value = .040*v;
+  for(const k in outlineMats) outlineMats[k].uniforms.uWidth.value = outlineBase[k]*v;
 }
 const outlineMeshMat = new THREE.MeshBasicMaterial({ color:P.ink, side:THREE.BackSide, fog:false });
 function addMeshOutline(parent, mesh, scale=1.16){
@@ -764,7 +765,7 @@ class VoxelBuilder {
         (outlines[ok]||(outlines[ok]=[])).push(...b.list);
       }
     }
-    for(const tier of ['major','detail']) for(const shape of SHAPE_KEYS){
+    for(const tier of ['major','detail','fine']) for(const shape of SHAPE_KEYS){
       const list=outlines[tier+'|'+shape]; if(!list||!list.length) continue;
       const om=new THREE.InstancedMesh(GEOS[shape], outlineMats[tier], list.length);
       list.forEach((p,i)=>{
@@ -818,28 +819,51 @@ let shipGroup, stationGroup, stationRing, planetGroup, cloudGroup, crewGroup, cr
 function buildSky(){
   const rng=(()=>{ let a=20261224; return ()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a);
     t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; })();
-  const n=1200, pos=new Float32Array(n*3), col=new Float32Array(n*3), cc=new THREE.Color();
+  const n=1500, pos=new Float32Array(n*3), col=new Float32Array(n*3), cc=new THREE.Color();
   for(let i=0;i<n;i++){
-    const r=150+rng()*160, th=rng()*Math.PI*2, ph=Math.acos(2*rng()-1);
+    const r=150+rng()*190, th=rng()*Math.PI*2, ph=Math.acos(2*rng()-1);
     pos[i*3]=r*Math.sin(ph)*Math.cos(th); pos[i*3+1]=r*Math.cos(ph); pos[i*3+2]=r*Math.sin(ph)*Math.sin(th);
-    cc.setHex(rng()<.16?P.glow:(rng()<.24?P.sun:0xffffff));
-    const b=.65+rng()*.35; col[i*3]=cc.r*b; col[i*3+1]=cc.g*b; col[i*3+2]=cc.b*b;
+    cc.setHex(rng()<.14?P.glow:(rng()<.20?P.sun:0xffffff));
+    const b=rng()<.20?.85+rng()*.15:.32+rng()*.34;
+    col[i*3]=cc.r*b; col[i*3+1]=cc.g*b; col[i*3+2]=cc.b*b;
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));
   g.setAttribute('color',new THREE.BufferAttribute(col,3));
-  scene.add(new THREE.Points(g,new THREE.PointsMaterial({ size:2.6, sizeAttenuation:false,
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({ size:2.4, sizeAttenuation:false,
     map:starTex, vertexColors:true, transparent:true, alphaTest:.2, depthWrite:false, fog:false })));
-  // 大色块卡通星云（硬边圆片，无渐变噪点）
+  // 近层亮星：稀疏十字星芒，与远层暗星拉开纵深
+  const n2=160, p2=new Float32Array(n2*3), c2=new Float32Array(n2*3);
+  for(let i=0;i<n2;i++){
+    const r=120+rng()*100, th=rng()*Math.PI*2, ph=Math.acos(2*rng()-1);
+    p2[i*3]=r*Math.sin(ph)*Math.cos(th); p2[i*3+1]=r*Math.cos(ph); p2[i*3+2]=r*Math.sin(ph)*Math.sin(th);
+    cc.setHex(rng()<.35?P.glow:(rng()<.55?P.sun:0xffffff));
+    c2[i*3]=cc.r; c2[i*3+1]=cc.g; c2[i*3+2]=cc.b;
+  }
+  const g2=new THREE.BufferGeometry();
+  g2.setAttribute('position',new THREE.BufferAttribute(p2,3));
+  g2.setAttribute('color',new THREE.BufferAttribute(c2,3));
+  scene.add(new THREE.Points(g2,new THREE.PointsMaterial({ size:3.6, sizeAttenuation:false,
+    map:starTex, vertexColors:true, transparent:true, alphaTest:.2, depthWrite:false, fog:false })));
+  // 大色块卡通星云：暗边 + 三层明度带，压低背景让主体跳出来
   const neb=skyNebula=new THREE.Group(); scene.add(neb);
-  const blobs=[[-100,44,-130,92,P.neb,.30],[108,-36,-148,110,0x3a5dc8,.26],[26,78,-175,96,0x8c62d8,.20]];
+  const blobs=[
+    [-110,48,-150,110,0x2b2764,.26],
+    [116,-40,-168,120,0x263e8c,.22],
+    [28,86,-195,104,0x4a3a86,.17],
+    [-58,-52,-178,74,0x3a5dc8,.16],
+    [72,18,-205,68,0x6b6ce0,.10]
+  ];
   for(const [x,y,z,size,color,op] of blobs){
+    const back=new THREE.Mesh(new THREE.CircleGeometry(size*.5+4,10),
+      new THREE.MeshBasicMaterial({ color:0x0d102c, transparent:true, opacity:Math.min(.44,op*1.4), depthWrite:false, fog:false }));
+    back.position.set(x,y,z-1.5); back.lookAt(0,0,0); neb.add(back);
     const disc=new THREE.Mesh(new THREE.CircleGeometry(size*.5,10),
       new THREE.MeshBasicMaterial({ color, transparent:true, opacity:op, depthWrite:false, fog:false }));
     disc.position.set(x,y,z); disc.lookAt(0,0,0); neb.add(disc);
-    const inner=new THREE.Mesh(new THREE.CircleGeometry(size*.28,8),
-      new THREE.MeshBasicMaterial({ color:0x9fa8ff, transparent:true, opacity:op*.6, depthWrite:false, fog:false }));
-    inner.position.set(x+size*.06,y+size*.04,z+1); inner.lookAt(0,0,0); neb.add(inner);
+    const inner=new THREE.Mesh(new THREE.CircleGeometry(size*.24,8),
+      new THREE.MeshBasicMaterial({ color:0x8e96f0, transparent:true, opacity:op*.45, depthWrite:false, fog:false }));
+    inner.position.set(x+size*.05,y+size*.04,z+1); inner.lookAt(0,0,0); neb.add(inner);
   }
   // 远景恒星：硬边亮盘 + 光芒十字
   const sun=skySun=new THREE.Group(); sun.position.set(-72,56,-96);
@@ -894,6 +918,11 @@ function buildPlanet(){
   for(let k=0;k<12;k++){
     const a=k*2.399, r=PLANET_R+.35, y=-2.5+(k%4)*1.3;
     hl.add(Math.cos(a)*r,y,Math.sin(a)*r,1.1,.22,.45,0xffffff,{emissive:0x9fe8ff,emissiveIntensity:.35,tier:'detail',spec:false});
+  }
+  // 地表城市灯光点缀：提供尺度参照，打散巨物块面感
+  for(let k=0;k<32;k++){
+    const a=k*2.399+.7, y=-3.6+(k%9)*1.05, r=PLANET_R+.42;
+    hl.add(Math.cos(a)*r,y,Math.sin(a)*r,.26,.14,.26,0xffe2a0,{emissive:0xffc46b,emissiveIntensity:1.0,tier:'fine',spec:false});
   }
   hl.build(planetGroup);
 
@@ -957,6 +986,8 @@ function buildPlanetEngineering(){
     db.add(x,0,z,1.55,.34,.55,i%6===0?P.accent:P.hull,{tier:'detail'});
     if(i%3===0) db.add(x,.48,z,.55,1.25,2.3,0xffffff,{map:solarTex,tier:'detail',spec:false});
     if(i%3===1) db.add(x,-.55,z,.4,.55,.4,P.glow,{emissive:P.glow,emissiveIntensity:1.4,tier:'detail'});
+    if(i%2===0) db.add(x,.22,z,.18,.10,1.45,P.dark,{tier:'fine'});
+    if(i%3===2) db.add(x,-.12,z,.12,.12,.12,0xffe2a0,{emissive:0xffc46b,emissiveIntensity:1.2,tier:'fine'});
     db.add(Math.cos(a)*9.4,0,Math.sin(a)*9.4,2.4,.2,.2,P.metal,{tier:'detail'});
   }
   db.build(dysonRing);
@@ -975,6 +1006,8 @@ function buildPlanetEngineering(){
     const w=1.15-(y-5.4)*.025;
     eb.add(0,y+.6,0,w,1.22,w,Math.floor((y-5.4)/1.2)%3===0?P.accent:P.hull,{tier:'detail'});
     if(Math.floor((y-5.4)/1.2)%2===0) eb.add(0,y+.1,0,w*1.5,.2,w*1.5,P.metal,{tier:'detail'});
+    eb.add(0,y+.6,w*.5,.10,.09,.09,0xffe2a0,{emissive:0xffc46b,emissiveIntensity:1.0,tier:'fine'});
+    for(const s of [-1,1]) eb.add(s*w*.72,y+.6,0,.07,1.16,.07,P.dark,{tier:'fine'});
   }
   eb.add(0,18.0,0,2.4,.6,2.4,P.dark,{tier:'detail'});
   eb.add(0,18.4,0,1.2,.25,1.2,P.glow,{emissive:P.glow,emissiveIntensity:1.5,tier:'detail'});
@@ -1014,6 +1047,8 @@ function buildPlanetEngineering(){
     mb.add(0,.5,0,2.0,.45,1.6,P.hull,{tier:'detail'});
     mb.add(0,.95,-.4,.7,.7,.7,P.accent,{tier:'detail'});
     mb.add(0,.95,.45,.55,.55,.55,P.glow,{emissive:P.glow,emissiveIntensity:1.5});
+    for(const s of [-1,1]) mb.add(s*1.35,.4,0,.10,.10,1.9,P.dark,{tier:'fine'});
+    mb.add(0,.52,1.12,2.4,.10,.08,0xffe2a0,{emissive:0xffc46b,emissiveIntensity:1.0,tier:'fine'});
     mb.add(-1.8,.2,0,1.2,.18,1.8,0xffffff,{map:solarTex,tier:'detail',spec:false});
     mb.add(1.8,.2,0,1.2,.18,1.8,0xffffff,{map:solarTex,tier:'detail',spec:false});
     // 采集光束（向内指向行星）
@@ -1187,6 +1222,20 @@ function buildStation(){
     const a=k/8*Math.PI*2;
     b.add(Math.cos(a)*2.25,1.1,Math.sin(a)*2.25,.22,.35,.22,P.glow,{emissive:P.glow,emissiveIntensity:1.4,tier:'detail'});
   }
+  // 精细舷窗网格（暖黄居住舱灯）+ 维修吊臂 / 烧蚀补丁
+  for(const s of [-1,1]){
+    for(let k=0;k<5;k++){
+      const z=-2.2+k*1.1;
+      b.add(s*2.15,.02,z,.08,.20,.36,P.dark,{tier:'fine'});
+      b.add(s*2.20,.02,z,.04,.13,.26,0xffe2a0,{emissive:0xffc46b,emissiveIntensity:1.15,tier:'fine'});
+      b.add(z,.02,s*2.15,.36,.20,.08,P.dark,{tier:'fine'});
+      b.add(z,.02,s*2.20,.26,.13,.04,0xffe2a0,{emissive:0xffc46b,emissiveIntensity:1.15,tier:'fine'});
+    }
+    b.add(s*7.0,-.75,0,1.1,.14,.18,P.dark,{tier:'fine'});
+    b.add(0,-.75,s*7.0,.18,.14,1.1,P.dark,{tier:'fine'});
+    b.add(s*6.2,.68,.55,.08,.36,.62,0x2b1e2a,{tier:'fine'});
+    b.add(.55,.68,s*6.2,.62,.36,.08,0x2b1e2a,{tier:'fine'});
+  }
   b.build(stationGroup);
 
   buildPad();
@@ -1198,6 +1247,11 @@ function buildStation(){
     rb.add(x,0,z,1.05,.95,.95,i%6===0?P.accent:P.hull,{tier:'detail'});
     if(i%4===0) rb.add(x,.55,z,.55,.22,.55,P.glow,{emissive:P.glow,emissiveIntensity:1.3});
     if(i%8===0) rb.add(Math.cos(a)*4.9,0,Math.sin(a)*4.9,3.2,.22,.22,P.metal,{tier:'detail'});
+    if(i%2===0){
+      const a2=a+.05;
+      rb.add(Math.cos(a2)*6.6,.02,Math.sin(a2)*6.6,.14,.20,.30,0xffe2a0,{emissive:0xffc46b,emissiveIntensity:1.1,tier:'fine'});
+      rb.add(Math.cos(a2)*6.6,-.52,Math.sin(a2)*6.6,.10,.12,.62,P.dark,{tier:'fine'});
+    }
   }
   rb.build(stationRing);
 
@@ -1273,20 +1327,28 @@ const FACTIONS=[
   {id:'voidkin',n:'虚裔议会',stance:'外星种族 / 孤立',zone:'子午贸易带',
    desc:'少见的外星技术持有者，仅向取得商队准入的船长开放。'}
 ];
+// 手感参数：mass 质量 / accel 加速响应 / turn 转向速率 / brake 制动 / spool 引擎预热秒数 / boostReq 加力所需预热
 const SHIP_TYPES={
-  scout:   {n:'侦察级',s:3,hp:80, spd:1.18,power:6, cost:0,  size:1.00,tier:0,org:'自由探索艇',   desc:'轻快 · 3 槽 · 适合侦察与机动'},
-  escort:  {n:'护卫级',s:5,hp:140,spd:.94, power:11,cost:420,size:1.22,tier:1,org:'联邦制式',     desc:'重装 · 5 槽 · 火力与装甲兼顾'},
-  miner:   {n:'采矿级',s:3,hp:115,spd:.86, power:9, cost:360,size:1.15,tier:1,org:'矿工工会',     desc:'货舱 · 3 槽 · 强牵引与运输'},
-  engineer:{n:'工程级',s:4,hp:105,spd:.98, power:12,cost:520,size:1.10,tier:1,org:'联邦工程署',   desc:'支援 · 4 槽 · 护盾与维修'},
+  scout:   {n:'侦察级',s:3,hp:80, spd:1.18,power:6, cost:0,  size:1.00,tier:0,org:'自由探索艇',
+            mass:.55,accel:5.2,turn:7.2,brake:6.0,spool:.12,boostReq:.15,  desc:'轻快 · 3 槽 · 瞬时响应与急停'},
+  escort:  {n:'护卫级',s:5,hp:140,spd:.94, power:11,cost:420,size:1.22,tier:1,org:'联邦制式',
+            mass:1.0,accel:2.4,turn:4.4,brake:3.4,spool:.35,boostReq:.35,  desc:'重装 · 5 槽 · 火力与装甲兼顾'},
+  miner:   {n:'采矿级',s:3,hp:115,spd:.86, power:9, cost:360,size:1.15,tier:1,org:'矿工工会',
+            mass:1.3,accel:1.9,turn:3.4,brake:2.4,spool:.48,boostReq:.45,  desc:'货舱 · 3 槽 · 强牵引与运输'},
+  engineer:{n:'工程级',s:4,hp:105,spd:.98, power:12,cost:520,size:1.10,tier:1,org:'联邦工程署',
+            mass:1.05,accel:2.3,turn:4.2,brake:3.0,spool:.36,boostReq:.35, desc:'支援 · 4 槽 · 护盾与维修'},
   hauler:  {n:'驮兽级',s:6,hp:360,spd:.48, power:18,cost:1400,size:1.85,tier:2,org:'星环中立商行',
+            mass:2.8,accel:1.05,turn:2.4,brake:.58,spool:1.05,boostReq:.72,
             kit:['thruster','thruster','thruster','cargo','cargo','mg'],
             desc:'超大型 · 极慢 · 预装三推进器与强化引擎 · 6 槽'},
   frigate: {n:'游隼级',s:7,hp:72, spd:1.06,power:20,cost:980, size:1.32,tier:2,org:'自治阵线',
+            mass:.85,accel:3.2,turn:6.0,brake:4.4,spool:.22,boostReq:.22,
             kit:['mg','mg','pulse','missile','shield','thruster','cargo'],
             desc:'模块平台 · 7 槽 · 船体极脆，火力密度极高'},
   dreadnought:{n:'堡垒级',s:8,hp:620,spd:.34,power:28,cost:4800,size:2.35,tier:3,org:'联邦核心舰厂',
+            mass:4.6,accel:.85,turn:2.4,brake:.28,spool:1.8,boostReq:.88,
             kit:['pulse','pulse','missile','missile','mg','mg','shield','thruster'],
-            desc:'战略巨舰 · 极慢 · 8 槽重火力与厚重装甲'}
+            desc:'战略巨舰 · 引擎预热 1.8s · 长制动距离 · 8 槽重火力'}
 };
 const MODULES={
   mg:      {n:'机械枪',cat:'武器',power:2,cost:90, tier:0,desc:'高射速连射 · 稳定输出'},
@@ -1331,6 +1393,7 @@ function shipStatsFor(type,slots,tune){
   const rateBoost=1+.22*nCap;
   weapons.forEach(w=>{ w.interval=Math.max(.1,w.interval/rateBoost); });
   const dmg=weapons.length?weapons[0].damage:11;
+  const thrBonus=1+.12*nTh+.05*(tn.thrust||0);
   return {
     maxHp:T.hp,
     fireInterval:weapons.length?Math.min(...weapons.map(w=>w.interval)):.45,
@@ -1338,6 +1401,8 @@ function shipStatsFor(type,slots,tune){
     barrels:weapons.reduce((a,w)=>a+w.barrels,0),
     weapons,
     speedMul:T.spd*(1+.18*nTh)*(1+.08*(tn.thrust||0)),
+    handling:{ mass:T.mass, accel:T.accel*thrBonus, turn:T.turn*(1+.06*nTh),
+      brake:T.brake*(1+.07*nTh), spool:T.spool/Math.sqrt(thrBonus), boostReq:T.boostReq },
     shieldMax:45*nSh+90*nPh,
     dmgTaken:Math.pow(.8,nPh),
     pickupRange:11.25+5.25*nCa,
@@ -1348,6 +1413,16 @@ function shipStatsFor(type,slots,tune){
 function shipStats(){
   const s=activeShip(); return shipStatsFor(s.type,s.slots,s.tune);
 }
+// 各舰型舷窗布局：[舷侧 x, 高度 y, 沿舰体 z 位置数组]
+const HULL_WINDOWS={
+  scout:[1.12,.16,[-1.4,-.4,.6,1.6]],
+  escort:[1.72,.30,[-1.8,-.6,.6,1.8]],
+  miner:[1.62,.22,[-.8,.2,1.2,2.2]],
+  engineer:[1.02,.18,[-1.6,-.4,.8,2.0]],
+  hauler:[2.32,.36,[-2.4,-.8,.8,2.4]],
+  frigate:[.74,.12,[-2.4,-1.2,0,1.2,2.4]],
+  dreadnought:[2.72,.38,[-2.8,-1.4,0,1.4,2.8]]
+};
 const MOUNTS=[
   [0,1.55,-1.1],[-2.75,-.35,.9],[2.75,-.35,.9],[-1.75,-.48,2.15],[1.75,-.48,2.15],
   [-3.9,.42,-1.25],[3.9,.42,-1.25],[0,1.95,2.25]
@@ -1582,6 +1657,32 @@ function buildShipModel(type,slots,parent,detailed=true,opts={}){
       (moduleNodes[k]=moduleNodes[k]||[]).push(node);
     });
   }
+  // 舷窗阵列 + 按船体耐久分级的焦黑破损与火光（预建零运行时新建）
+  const wp=HULL_WINDOWS[type]||HULL_WINDOWS.scout;
+  const wScale=T.s>=5?1:(type==='scout'?.86:(type==='miner'?1.14:1.02));
+  const wx=wp[0]*wScale, hLen=T.s>=5?1.15:(type==='scout'?1.14:1);
+  for(const s of [-1,1]) for(const z of wp[2]){
+    b.add(s*wx,wp[1],z*hLen,.10,.26,.44,P.dark,{tier:'fine'});
+    b.add(s*(wx+.05),wp[1],z*hLen,.05,.15,.30,0xffe6a8,{emissive:0xffcf74,emissiveIntensity:1.15,tier:'fine'});
+  }
+  if(detailed&&!opts.preview){
+    const d1=new THREE.Group(), d2=new THREE.Group(), b1=new VoxelBuilder(), b2=new VoxelBuilder();
+    for(const s of [-1,1]){
+      b1.add(s*(wx+.09),wp[1]+.34,wp[2][1]*hLen,.10,.48,1.02,0x2b1e2a,{tier:'fine'});
+      b1.add(s*(wx+.09),wp[1]-.42,wp[2][Math.min(2,wp[2].length-1)]*hLen,.10,.28,1.20,0x2b1e2a,{tier:'fine'});
+      b2.add(s*(wx+.11),wp[1]+.26,wp[2][0]*hLen,.12,.76,1.50,0x1b1420,{tier:'fine'});
+      b2.add(s*(wx+.11),wp[1],wp[2][wp[2].length-1]*hLen,.12,.56,1.30,0x1b1420,{tier:'fine'});
+    }
+    b1.build(d1); b2.build(d2);
+    const flames=[];
+    for(const s of [-1,1]) for(const k of [0,2]){
+      const z=wp[2][Math.min(k,wp[2].length-1)]*hLen;
+      const fl=new THREE.Mesh(UNIT,new THREE.MeshBasicMaterial({color:k?0xff7b3d:0xffd45e,fog:false}));
+      fl.position.set(s*(wx+.22),wp[1]+.18,z); fl.scale.set(.20,.46,.30); d2.add(fl); flames.push(fl);
+    }
+    d1.visible=false; d2.visible=false; g.add(d1); g.add(d2);
+    fx.damageLv1=d1; fx.damageLv2=d2; fx.damageFlames=flames;
+  }
   b.build(g); g.userData={type,turrets,...fx,moduleNodes,slotMounts}; parent.add(g); return g;
 }
 function rebuildShipModel(refit=false){
@@ -1670,6 +1771,22 @@ function buildWarships(){
     b.add(s*3.75,-.9,-1.5,.25,.25,9.0,P.glow,{emissive:P.glow,emissiveIntensity:.8,tier:'detail'});
   }
   b.add(0,2.1,-4.4,2.6,.28,.28,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
+  // 精细层：舷侧居住舷窗 / 舰桥观察窗 / 装甲板缝 / 机库桁架细梁
+  for(const s of [-1,1]){
+    for(let k=0;k<9;k++){
+      const z=-6.2+k*1.35;
+      b.add(s*3.12,.36,z,.09,.20,.44,P.dark,{tier:'fine'});
+      b.add(s*3.18,.36,z,.04,.13,.32,0xffe2a0,{emissive:0xffc46b,emissiveIntensity:1.15,tier:'fine'});
+    }
+    for(let k=0;k<4;k++){
+      b.add(s*1.43,2.25,-.3+k*.85,.06,.18,.42,0xffe2a0,{emissive:0xffc46b,emissiveIntensity:1.1,tier:'fine'});
+    }
+    for(let k=0;k<6;k++){
+      b.add(s*2.15,1.34,-10.5+k*2.9,.24,.08,.10,P.dark,{tier:'fine'});
+    }
+    b.add(s*3.6,-.95,4.8,1.8,.12,.14,P.metal,{tier:'fine'});
+  }
+  for(let k=0;k<4;k++) b.add(-4.5+k*3,-1.62,4.4,.12,.12,7.0,P.metal,{tier:'fine'});
   // 机库停舰场甲板：4 泊位 + 导引灯，实际停泊舰体由 refreshHangarSlots 填充
   hangarDeck=new THREE.Group(); warshipGroup.add(hangarDeck);
   const hb=new VoxelBuilder();
@@ -2023,7 +2140,7 @@ const SCALE_PRESETS = {
     ship:.46, crewNet:.5, planetPos:[-34,-12,-50], planetR:17, planetScale:3.5,
     stationPos:[14,9,-40], stationScale:3.0, giantPos:[-88,34,-124], giantScale:2.6,
     lavaPos:[92,-24,-128], lavaScale:2.3, warshipPos:[56,12,-78], warshipScale:2.5,
-    softLimit:240, hardLimit:300, radarRange:280, outline:.68, fov:60, returnPos:[14,9,-24],
+    softLimit:240, hardLimit:300, radarRange:280, outline:.56, fov:60, returnPos:[14,9,-24],
     focus:{
       ship:{dist:26,pitch:.30,yaw:-.18,title:'PICO-07 · 巨物压顶同框',desc:'小艇相对敌机更小 · 行星弧面与空间站分居两侧'},
       station:{dist:60,pitch:.08,yaw:.38,title:'「灯塔」轨道空间站 · 仰视',desc:'主体放大 3× · 低角度仰视桁架与居住环'},
@@ -2081,6 +2198,7 @@ const keys={}, input={x:0,y:0,boost:false};
 let camYaw=.28, camPitch=.52, camDist=27, focus='ship';
 const shipPos=new THREE.Vector3(0,0,4);
 let shipYaw=0, shipRoll=0, shipPitch=0, speed=0, energy=1;
+const shipVel=new THREE.Vector3(); let engineSpool=0, wasSpoolReady=false, brakeDist=0;
 const camTarget=new THREE.Vector3().copy(shipPos), camGoal=new THREE.Vector3();
 let FOCUS={
   ship:{dist:27,pitch:.52,yaw:.28,title:'PICO-07 轻型探索艇',desc:'粗黑轮廓 / 3 阶硬边明暗 / 硬高光贴片'},
@@ -2340,7 +2458,7 @@ const SECTORS={
     })
   },
   helios:{
-    name:'赫利俄斯星系', bg:0x1a1030, fog:0x2a1846,
+    name:'赫利俄斯星系', bg:0x130c26, fog:0x1e1338,
     desc:'恒星「赫利俄斯 A」与三颗公转行星构成的恒星系，含跃迁星门与采矿前哨。',
     meta:'星域地标：恒星 / 熔炉 b / 蔚蓝 c / 环带 d / 星门 Ω-01',
     soft:()=>240, hard:()=>300, radar:()=>280,
@@ -2404,7 +2522,7 @@ function applySector(id, silent=false){
   FOCUS=cfg.focus();
   setFocusPoints(cfg.focusPoints());
   rebuildFocusChips(cfg.chips);
-  shipPos.copy(cfg.spawn()); speed=0; energy=1;
+  shipPos.copy(cfg.spawn()); speed=0; energy=1; shipVel.set(0,0,0); engineSpool=0; wasSpoolReady=false;
   for(const t of trail) t.life=0; // 跃迁后清掉旧星域尾焰
   navActive=false; navTarget=null; dockTimer=0; returnTimer=0; safeTimer=0;
   docked=false; dockCelebrate=0; edgeWarned=false;
@@ -2659,6 +2777,7 @@ const skillBtn=document.getElementById('skillBtn');
 const captionEl=document.getElementById('caption');
 const vitalsEl=document.getElementById('vitals'), hpNumEl=document.getElementById('hpNum');
 const hpFillEl=document.getElementById('hpFill'), waveBadgeEl=document.getElementById('waveBadge');
+const spoolFillEl=document.getElementById('spoolFill'), massTagEl=document.getElementById('massTag');
 const creditTxtEl=document.getElementById('creditTxt');
 const cntEls=[document.getElementById('cntAlloy'),document.getElementById('cntCore'),document.getElementById('cntDust')];
 const floatLayer=document.getElementById('floatLayer'), hitFlashEl=document.getElementById('hitFlash');
@@ -3084,7 +3203,8 @@ function closeHangar(){ hangarPanel.classList.remove('show'); }
 function callShip(id){
   if(combatActive){ showToast('交战中无法切换舰船'); return false; }
   const next=fleet.find(s=>s.id===id); if(!next||next.id===activeShipId) return false;
-  activeShipId=id; saveProgress(); syncShipVitals(false); rebuildShipModel(true);
+  activeShipId=id; shipVel.set(0,0,0); engineSpool=0; wasSpoolReady=false;
+  saveProgress(); syncShipVitals(false); rebuildShipModel(true);
   hull=next.hp; shield=0;
   rebuildShipModel(); refreshHangarSlots(); syncHUD(); renderHangar();
   sfx.dock(); showToast('已调用「'+SHIP_TYPES[next.type].n+'」 · 原舰自动返航入位');
@@ -3671,8 +3791,11 @@ function pushOutSphere(center,radius){
   const d=colPos.length();
   if(d<radius){
     if(d<1e-4) colPos.set(0,1,0);
-    shipPos.copy(center).add(colPos.normalize().multiplyScalar(radius));
-    speed*=.72;
+    const n=colPos.normalize();
+    shipPos.copy(center).addScaledVector(n,radius);
+    const vn=shipVel.dot(n);
+    if(vn<0) shipVel.addScaledVector(n,-vn*1.15);
+    shipVel.multiplyScalar(.72); speed=shipVel.length();
     return true;
   }
   return false;
@@ -3726,17 +3849,41 @@ function animate(){
   const mag=Math.min(1,Math.hypot(ix,iy));
   if(mag>.01){ ix/=Math.hypot(ix,iy); iy/=Math.hypot(ix,iy); }
   if(dockCelebrate>0){ dockCelebrate-=dt; if(dockCelebrate<=0) docked=false; }
-  const boosting=(input.boost||keys.ShiftLeft||keys.ShiftRight)&&energy>.04&&fuel>1&&dockTimer<=0&&returnTimer<=0;
+  const hst=shipStats(), H=hst.handling, throttle=mag>.01;
+  if(throttle) engineSpool=Math.min(1,engineSpool+dt/H.spool);
+  else engineSpool=Math.max(0,engineSpool-dt/(H.spool*.55));
+  const spoolReady=engineSpool>=H.boostReq;
+  if(spoolReady&&!wasSpoolReady&&H.spool>=.8){ audioInit(); sfx.dock(); showToast('引擎预热完成 · 加力与转向已就绪'); }
+  wasSpoolReady=spoolReady;
+  const boostHeld=input.boost||keys.ShiftLeft||keys.ShiftRight;
+  const boosting=boostHeld&&spoolReady&&energy>.04&&fuel>1&&dockTimer<=0&&returnTimer<=0&&!navActive;
+  boostBtn.classList.toggle('warm',!!boostHeld&&!spoolReady&&fuel>1&&dockTimer<=0&&returnTimer<=0);
   fwd.set(-Math.sin(camYaw),0,-Math.cos(camYaw));
   right.set(Math.cos(camYaw),0,-Math.sin(camYaw));
   move.set(0,0,0).addScaledVector(fwd,iy*mag).addScaledVector(right,ix*mag);
-  const maxSpd=(boosting?21:10.5)*shipStats().speedMul;
-  speed+=(move.length()*maxSpd-speed)*Math.min(1,dt*4.5);
+  const maxSpd=(boosting?21:10.5)*hst.speedMul;
+  const autoPilot=dockTimer>0||returnTimer>0||navActive;
+  if(autoPilot){
+    shipVel.set(0,0,0); speed=0;
+  } else if(throttle){
+    const desired=maxSpd*(.30+.70*engineSpool), accelRate=H.accel*(.35+.65*engineSpool);
+    const fComp=shipVel.dot(move);
+    shipVel.addScaledVector(move,Math.max(0,desired-fComp)*accelRate*dt);
+    // 侧向分量按制动系数收敛：大舰转向时保留明显侧滑，小艇几乎贴着摇杆走
+    tmp.copy(move).multiplyScalar(fComp).sub(shipVel);
+    shipVel.addScaledVector(tmp,Math.min(1,dt*H.brake*1.15));
+    if(shipVel.length()>maxSpd) shipVel.setLength(maxSpd);
+    speed=shipVel.length();
+  } else {
+    shipVel.multiplyScalar(Math.max(0,1-dt*H.brake));
+    if(shipVel.lengthSq()<.01) shipVel.set(0,0,0);
+    speed=shipVel.length();
+  }
+  brakeDist=speed/Math.max(.2,H.brake);
   if(dockTimer>0){
     dockTimer-=dt;
     shipPos.lerp(DOCK_POS,Math.min(1,dt*4.5));
-    shipYaw=angleLerp(shipYaw,Math.PI*.12,Math.min(1,dt*5));
-    speed*=(1-Math.min(1,dt*6));
+    shipYaw=angleLerp(shipYaw,Math.PI*.12,Math.min(1,dt*H.turn));
     energy=Math.min(1,energy+dt*1.1);
     if(mag>.01){ dockTimer=0; docked=false; dockCelebrate=0; showToast('已脱离停机坪'); }
     else if(dockTimer<=0){ energy=1; sfx.dock(); showToast('停靠完成 · 能量补满，船员已迎接'); }
@@ -3745,8 +3892,7 @@ function animate(){
     returnTimer-=dt;
     shipPos.lerp(RETURN_POS,Math.min(1,dt*2.0));
     tmp.copy(RETURN_POS).sub(shipPos);
-    if(tmp.lengthSq()>.04) shipYaw=angleLerp(shipYaw,Math.atan2(-tmp.x,-tmp.z),Math.min(1,dt*5));
-    speed*=(1-Math.min(1,dt*3));
+    if(tmp.lengthSq()>.04) shipYaw=angleLerp(shipYaw,Math.atan2(-tmp.x,-tmp.z),Math.min(1,dt*H.turn));
     if(mag>.01){ returnTimer=0; showToast('已接管手动航行'); }
     else if(returnTimer<=0){ sfx.dock(); showToast(sectorId==='helios'?'已靠泊星门 Ω-01 航道':'已返回「灯塔」星港航道'); }
   }
@@ -3757,11 +3903,11 @@ function animate(){
     else{
       const ns=15;
       shipPos.addScaledVector(toNav.normalize(),Math.min(distNav,ns*dt));
-      shipYaw=angleLerp(shipYaw,Math.atan2(-toNav.x,-toNav.z),Math.min(1,dt*5));
+      shipYaw=angleLerp(shipYaw,Math.atan2(-toNav.x,-toNav.z),Math.min(1,dt*H.turn));
       speed=ns;
     }
   }
-  shipPos.addScaledVector(move,speed*dt);
+  shipPos.addScaledVector(shipVel,dt);
   let dh=Math.hypot(shipPos.x,shipPos.z);
   if(dh>SOFT_LIMIT){
     const over=(dh-SOFT_LIMIT)/(HARD_LIMIT-SOFT_LIMIT);
@@ -3775,13 +3921,14 @@ function animate(){
   dh=Math.hypot(shipPos.x,shipPos.z);
   if(dh>HARD_LIMIT){ shipPos.x*=HARD_LIMIT/dh; shipPos.z*=HARD_LIMIT/dh; }
   resolveWorldCollisions(dt);
+  const turnRate=H.turn*(.45+.55*engineSpool);
   if(move.lengthSq()>.001){
     const targetYaw=Math.atan2(-move.x,-move.z);
     let diff=((targetYaw-shipYaw+Math.PI*3)%(Math.PI*2))-Math.PI;
-    shipYaw=angleLerp(shipYaw,targetYaw,Math.min(1,dt*6));
-    shipRoll+=(-diff*1.6-shipRoll)*Math.min(1,dt*5);
+    shipYaw=angleLerp(shipYaw,targetYaw,Math.min(1,dt*turnRate));
+    shipRoll+=(-diff*Math.min(1.6,7/H.turn)-shipRoll)*Math.min(1,dt*5);
   } else shipRoll+=(0-shipRoll)*Math.min(1,dt*4);
-  shipPitch+=(-mag*.07-shipPitch)*Math.min(1,dt*4);
+  shipPitch+=(-mag*.07/Math.sqrt(H.mass)-shipPitch)*Math.min(1,dt*4);
   energy=THREE.MathUtils.clamp(energy+(boosting?-dt*.22:dt*.1),0,1);
   if(boosting) fuel=Math.max(0,fuel-dt*1.2);
 
@@ -3832,7 +3979,7 @@ function animate(){
   if(shipModel&&shipModel.userData){
     const ud=shipModel.userData, cur=activeShip();
     if(ud.thrusterGlow){
-      const th=1+Math.max(0,cur.tune.thrust)*.18+(boosting?.7:0)+Math.sin(t*22)*.12;
+      const th=(.30+.70*engineSpool)*(1+Math.max(0,cur.tune.thrust)*.18+(boosting?.7:0)+Math.sin(t*22)*.12);
       ud.thrusterGlow.scale.set(.95*th,.95*th,.9*th);
     }
     if(ud.shieldRing){
@@ -3840,6 +3987,17 @@ function animate(){
       ud.shieldRing.material.opacity=combatActive?.72:(shield>0?.45:.22);
     }
     if(ud.phaseRing){ ud.phaseRing.rotation.z=-t*1.1; ud.phaseRing.rotation.y=t*.5; }
+    const hpRatio=maxHull>0?hull/maxHull:1;
+    if(ud.damageLv1) ud.damageLv1.visible=hpRatio<.65;
+    if(ud.damageLv2){
+      ud.damageLv2.visible=hpRatio<.32;
+      if(ud.damageLv2.visible&&ud.damageFlames){
+        for(let i=0;i<ud.damageFlames.length;i++){
+          const f=ud.damageFlames[i], k=.55+.45*Math.sin(t*13+i*2.1);
+          f.scale.set(.20*k,.46*(.7+k*.7),.30*k);
+        }
+      }
+    }
   }
   shipRefitFx=Math.max(0,shipRefitFx-dt*1.8);
   if(refitRing){
@@ -3854,20 +4012,22 @@ function animate(){
   updateDust(); updateGuide(t); updateHeliosSector(t); updateCombat(dt,t); updateDrones(dt,t);
 
   camGoal.copy(focusPoints[focus]());
-  camTarget.lerp(camGoal,Math.min(1,dt*(focus==='ship'?4:2.6)));
+  const followRate=4/Math.pow(H.mass,.22);
+  camTarget.lerp(camGoal,Math.min(1,dt*(focus==='ship'?followRate:2.6)));
   const p=camPitch, d=focus==='ship'?(camDist+(boosting?2.5:0)):camDist;
   const shake=camShake*.32;
   camera.position.set(camTarget.x+Math.sin(camYaw)*Math.cos(p)*d+(Math.random()-.5)*shake,
     camTarget.y+Math.sin(p)*d+(Math.random()-.5)*shake,
     camTarget.z+Math.cos(camYaw)*Math.cos(p)*d+(Math.random()-.5)*shake);
   camera.lookAt(camTarget);
-  camera.fov+=((boosting?S.fov+6:S.fov)-camera.fov)*Math.min(1,dt*4);
+  camera.fov+=((boosting?S.fov+6:S.fov)-camera.fov)*Math.min(1,dt*followRate);
   camera.updateProjectionMatrix();
   updateTrail(dt,boosting);
   document.getElementById('speedlines').classList.toggle('on',boosting);
   renderer.render(scene,camera);
   previewTick(t);
 
+  syncHUD();
   document.getElementById('spd').textContent=String(Math.round(speed*12)).padStart(3,'0');
   const stDist=shipPos.distanceTo(STATION_POS), gate=sectorId==='helios'?GATE_POS:GATE_ALPHA_POS;
   const gateDist=shipPos.distanceTo(gate), nearGate=gateDist<20;
@@ -3875,6 +4035,15 @@ function animate(){
   document.getElementById('dstLabel').textContent=showSt?'距空间站':'距星门';
   document.getElementById('dst').textContent=String(Math.round(showSt?stDist:gateDist)).padStart(2,'0');
   document.getElementById('barfill').style.width=Math.round(energy*100)+'%';
+  const spPct=Math.round(engineSpool*100);
+  if(spoolFillEl.dataset.v!==String(spPct)){
+    spoolFillEl.dataset.v=String(spPct);
+    spoolFillEl.style.width=spPct+'%';
+    spoolFillEl.className=spoolReady?'ready':(engineSpool>.25?'warm':'');
+  }
+  const massRank=H.mass<.7?1:H.mass<1.2?2:H.mass<2?3:H.mass<3.5?4:5;
+  const mTag='M'+massRank+' · '+brakeDist.toFixed(1)+'u';
+  if(massTagEl.textContent!==mTag) massTagEl.textContent=mTag;
   document.getElementById('fuelNum').textContent=String(Math.ceil(fuel))+'%';
   drawRadar();
   audioSetEngine(.012+Math.min(1,speed/21)*.045+(boosting?.018:0));
