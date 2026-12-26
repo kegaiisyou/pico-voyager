@@ -1225,7 +1225,14 @@ const MODULES={
 };
 const MODULE_KEYS=Object.keys(MODULES);
 const SHIP_KEYS=Object.keys(SHIP_TYPES);
-let fleet=[], activeShipId=1, shipModel=null;
+// 三类武器的弹道 / 手感 / 音效参数（预分配池，运行时零新建 Mesh）
+const WEAPON_DEF={
+  mg:     {n:'机械枪',  speed:52, dmg:11, interval:.42, turn:14,  size:[.17,.17,1.15], col:0xffe27a, e:0xffb83d, recoil:.30, life:1.5, shake:.10},
+  pulse:  {n:'脉冲炮',  speed:30, dmg:38, interval:.86, turn:6,   size:[.44,.44,1.85], col:0x3ce6f5, e:0x9ff6ff, recoil:.95, life:2.2, shake:.42},
+  missile:{n:'导弹舱',  speed:22, dmg:23, interval:.78, turn:4.2, size:[.32,.30,1.05], col:0xff7b3d, e:0xff4a5e, recoil:.55, life:3.0, shake:.28}
+};
+const WEAPON_KEYS=Object.keys(WEAPON_DEF);
+let fleet=[], activeShipId=1, shipModel=null, shipTurrets=[], shipRefitFx=0;
 function activeShip(){ return fleet.find(s=>s.id===activeShipId)||fleet[0]; }
 function powerUsed(s){
   let p=s.slots.reduce((a,k)=>a+(MODULES[k]?MODULES[k].power:0),0);
@@ -1233,98 +1240,184 @@ function powerUsed(s){
 }
 function shipStats(){
   const s=activeShip(), T=SHIP_TYPES[s.type];
-  const wep=s.slots.filter(k=>MODULES[k]&&MODULES[k].cat==='武器');
-  const mg=wep.filter(k=>k==='mg').length, pulse=wep.filter(k=>k==='pulse').length, missile=wep.filter(k=>k==='missile').length;
   const rateMul=Math.pow(1.09,s.tune.rate), dmgMul=Math.pow(.94,s.tune.rate);
+  const weapons=[];
+  s.slots.forEach((k,slot)=>{
+    const d=WEAPON_DEF[k]; if(!d) return;
+    weapons.push({type:k,slot,interval:Math.max(.12,d.interval/rateMul),dmg:Math.max(6,d.dmg*dmgMul),damage:Math.max(6,d.dmg*dmgMul),
+      barrels:(k==='missile'?2:1),speed:d.speed,turn:d.turn,size:d.size,col:d.col,e:d.e,recoil:d.recoil,life:d.life,shake:d.shake});
+  });
   const hasThruster=s.slots.includes('thruster'), hasShield=s.slots.includes('shield'), hasCargo=s.slots.includes('cargo');
+  const dmg=weapons.length?weapons[0].damage:11;
   return {
     maxHp:T.hp,
-    fireInterval:Math.max(.13,.45/rateMul*(pulse?1.32:1)*(mg?0.90:1)),
-    damage:Math.max(8,(pulse?30:16)*dmgMul),
-    barrels:1+(missile?1:0)+(mg>=2?1:0),
+    fireInterval:weapons.length?Math.min(...weapons.map(w=>w.interval)):.45,
+    damage:dmg,
+    barrels:weapons.reduce((a,w)=>a+w.barrels,0),
+    weapons,
     speedMul:T.spd*(hasThruster?1.18:1)*(1+.08*s.tune.thrust),
     shieldMax:hasShield?45:0,
     pickupRange:hasCargo?16.5:11.25,
     powerUsed:powerUsed(s), powerMax:T.power
   };
 }
-const MOUNTS=[[0,1.45,-1.2],[-2.6,-.52,.8],[2.6,-.52,.8],[-1.4,-.55,2.1],[1.4,-.55,2.1]];
+const MOUNTS=[[0,1.55,-1.1],[-2.75,-.35,.9],[2.75,-.35,.9],[-1.75,-.48,2.15],[1.75,-.48,2.15]];
+const MUZZLE_LOCAL={mg:new THREE.Vector3(0,0,-1.92),pulse:new THREE.Vector3(0,0,-1.65),missile:new THREE.Vector3(0,.35,-1.15)};
+function buildWeaponTurret(kind,pos,wide,len,arr){
+  const [px,py,pz]=[pos[0]*wide,pos[1],pos[2]*len];
+  const base=new VoxelBuilder();
+  base.add(px,py,pz,kind==='pulse'?1.0:.78,.28,kind==='pulse'?1.05:.82,P.dark,{tier:'detail'});
+  base.add(px,py+.18,pz,kind==='pulse'?.78:.58,.12,kind==='pulse'?.8:.62,P.metal,{tier:'detail'});
+  const yaw=new THREE.Group(); yaw.position.set(px,py+.24,pz);
+  const barrel=new THREE.Group(); yaw.add(barrel);
+  const b=new VoxelBuilder();
+  if(kind==='mg'){
+    b.add(0,0,-.12,.62,.44,.82,P.accent,{tier:'detail'});
+    for(const dx of [-.22,.22]){
+      b.add(dx,0,-.95,.15,.15,1.45,P.metal,{shape:'cyl',tier:'detail'});
+      b.add(dx,0,-1.72,.21,.21,.22,P.dark,{shape:'cyl',tier:'detail'});
+      b.add(dx,0,-1.86,.12,.12,.1,P.glow,{emissive:0xffe27a,emissiveIntensity:1.8,tier:'detail'});
+    }
+    b.add(0,.34,-.25,.22,.18,.42,P.glow,{emissive:P.glow,emissiveIntensity:.9,tier:'detail'});
+    b.add(-.42,-.1,.15,.28,.38,.55,P.dark,{tier:'detail'});
+  } else if(kind==='pulse'){
+    b.add(0,0,-.15,.86,.68,1.05,P.dark,{tier:'detail'});
+    b.add(0,0,-1.02,.56,.56,1.1,P.metal,{shape:'cyl',tier:'detail'});
+    b.add(0,0,-1.52,.72,.72,.24,P.glow,{emissive:P.glow,emissiveIntensity:1.7,shape:'oct'});
+    b.add(0,0,-1.7,.34,.34,.26,0xffffff,{emissive:0x9ff6ff,emissiveIntensity:2.3,shape:'cyl'});
+    for(const s of [-1,1]){
+      b.add(s*.56,0,-.4,.14,.5,.95,P.accent,{tier:'detail'});
+      b.add(s*.56,.32,-.9,.12,.14,.55,P.glow,{emissive:P.glow,emissiveIntensity:1.2,tier:'detail'});
+    }
+  } else {
+    b.add(0,.08,-.18,1.15,.78,1.35,P.dark,{tier:'detail'});
+    b.add(0,.5,-.18,1.02,.14,1.22,P.accent,{tier:'detail'});
+    for(const dx of [-.28,.28]) for(const dz of [-.48,.12])
+      b.add(dx,.54,dz,.24,.14,.48,P.glow,{emissive:0xff7b3d,emissiveIntensity:1.3,tier:'detail'});
+    b.add(0,.18,-.95,.9,.5,.16,P.metal,{tier:'detail'});
+  }
+  b.build(barrel);
+  yaw.userData={kind,recoil:0,barrel,muzzle:MUZZLE_LOCAL[kind].clone(),charge:0};
+  arr.push(yaw);
+  return {base,yaw};
+}
 function buildShipModel(type,slots,parent,detailed=true){
   const T=SHIP_TYPES[type]||SHIP_TYPES.scout, g=new THREE.Group(), b=new VoxelBuilder();
-  const wide=T.s>=5?1.22:(type==='miner'?1.12:1), len=T.s>=5?1.18:1;
-  b.add(0,0,.4,2.8*wide,1.25,5.2*len,P.hull);
-  b.add(0,0,-2.9*len,2.1*wide,1.05,1.6,P.hull);
-  b.add(0,0,-4.05*len,1.25,.75,1.0,P.accent);
-  b.add(0,.72,-.2,1.9*wide,.18,3.6*len,P.accent,{tier:'detail'});
-  b.add(0,-.68,.2,2.2*wide,.2,4.4*len,P.metal,{tier:'detail'});
-  b.add(-.82*wide,.42,-.8,.22,.14,3.8*len,0xffffff,{emissive:0xffffff,emissiveIntensity:.28,tier:'detail',spec:false});
-  b.add(0,.95,-1.5*len,1.85*wide,.85,2.0,P.glow,{emissive:P.glow,emissiveIntensity:.55});
-  b.add(0,1.42,-1.5*len,1.4*wide,.14,1.6,P.dark,{tier:'detail'});
-  b.add(-.42,1.15,-2.25*len,.42,.22,.12,0xffffff,{emissive:0xffffff,emissiveIntensity:.7,tier:'detail'});
-  for(const s of [-1,1]){
-    b.add(s*2.6*wide,-.1,.8,2.6*wide,.35,2.7,P.hull);
-    b.add(s*2.6*wide,-.1,2.0,2.4*wide,.22,.6,P.metal,{tier:'detail'});
-    b.add(s*2.6*wide,.10,.1,1.6*wide,.08,.6,0xffffff,{emissive:0xffffff,emissiveIntensity:.22,tier:'detail',spec:false});
-    b.add(s*3.9*wide,.08,.9,.38,.4,1.8,P.accent,{tier:'detail'});
-    b.add(s*4.15*wide,.25,-.1,.22,.22,.22,P.glow,{emissive:P.glow,emissiveIntensity:1.6});
-    b.add(s*1.1*wide,-.25,2.85*len,1.15,1.1,1.35,P.metal,{tier:'detail'});
-    b.add(s*1.1*wide,-.25,3.58*len,.82,.82,.22,P.glow,{emissive:P.glow,emissiveIntensity:1.8});
-    b.add(s*1.1*wide,-.25,3.78*len,.5,.5,.18,0xffffff,{emissive:P.glow,emissiveIntensity:2.4});
-  }
-  b.add(0,1.25,2.35*len,.3,1.5,1.6,P.accent);
-  b.add(0,2.05,2.6*len,.34,.28,.9,P.hull,{tier:'detail'});
-  // 舰型识别特征
+  const wide=T.s>=5?1.24:(type==='miner'?1.14:(type==='scout'?.86:1.02));
+  const len=T.s>=5?1.15:(type==='scout'?1.14:1);
+  const turrets=[], fx={thrusterGlow:null,shieldRing:null};
   if(type==='escort'){
-    for(const s of [-1,1]){ b.add(s*3.0,-.05,-1.6,1.8,.3,3.4,P.dark,{tier:'detail'}); b.add(s*3.0,.18,-3.2,.45,.45,.9,P.accent,{shape:'cone',tier:'detail'}); }
+    // 护卫级：宽厚双体重装甲 + 撞角 + 分层舰桥
+    b.add(0,0,.2,3.4*wide,1.55,5.4*len,P.hull);
+    b.add(0,-.1,-3.1*len,2.4*wide,1.1,1.9,P.hull);
+    b.add(0,-.35,-4.5*len,1.3,.6,1.35,P.accent,{shape:'cone'});
+    b.add(0,.92,-.3,2.5*wide,.22,3.8*len,P.dark,{tier:'detail'});
+    b.add(0,1.28,-1.3*len,1.8*wide,1.05,2.2,P.hull);
+    b.add(0,1.82,-1.5*len,1.45*wide,.3,1.7,P.glow,{emissive:P.glow,emissiveIntensity:.6});
+    for(const s of [-1,1]){
+      b.add(s*2.8,-.05,.5,1.9,.95,4.8*len,P.hull);
+      b.add(s*3.0,.52,-.5,1.5,.28,3.2*len,P.accent,{tier:'detail'});
+      b.add(s*3.6,.05,-1.9,.5,.55,1.4,P.metal,{shape:'cone',tier:'detail'});
+      b.add(s*1.25,-.3,3.0*len,1.35,1.2,1.45,P.metal,{tier:'detail'});
+      b.add(s*1.25,-.3,3.85*len,1.0,.95,.25,P.glow,{emissive:P.glow,emissiveIntensity:2.0});
+    }
   } else if(type==='miner'){
-    for(const s of [-1,1]) b.add(s*3.4,-.35,2.5,1.5,1.1,2.2,P.accent,{tier:'detail'});
-    b.add(0,-.5,-3.9,1.1,1.1,.7,P.metal,{shape:'oct',tier:'detail'});
+    // 采矿级：巨型货舱 + 两侧敞口矿斗 + 前置牵引爪
+    b.add(0,-.05,.8,3.2*wide,1.65,4.6*len,P.hull);
+    b.add(0,.15,.8,2.5*wide,1.85,3.4*len,P.accent,{tier:'detail'});
+    b.add(0,1.15,1.6*len,1.45,.75,1.6,P.glow,{emissive:P.glow,emissiveIntensity:.55});
+    b.add(0,-.1,-2.4*len,2.2*wide,1.0,1.4,P.metal);
+    for(const s of [-1,1]){
+      b.add(s*2.9,-.15,1.35,1.7,1.25,3.4*len,P.metal);
+      b.add(s*2.9,.55,1.35,1.45,.2,3.0*len,P.dark,{tier:'detail'});
+      b.add(s*3.9,-.15,1.35,.28,1.4,3.2*len,P.accent,{tier:'detail'});
+      b.add(s*1.25,-.4,2.95*len,1.25,1.15,1.35,P.metal,{tier:'detail'});
+      b.add(s*1.25,-.4,3.7*len,.9,.85,.24,P.glow,{emissive:P.glow,emissiveIntensity:1.9});
+    }
+    for(const s of [-1,1]){
+      b.add(s*.85,-.2,-3.5*len,.26,.26,1.7,P.accent,{shape:'cyl',tier:'detail'});
+      b.add(s*.85,-.2,-4.45*len,.42,.42,.2,P.glow,{emissive:0x7cf0d0,emissiveIntensity:1.6,shape:'oct'});
+    }
   } else if(type==='engineer'){
-    for(const s of [-1,1]) b.add(s*1.9,.55,2.4,.35,1.3,.35,P.metal,{shape:'cyl',tier:'detail'});
+    // 工程级：开放桁架 + 中央护盾环 + 维修臂与散热鳍
+    b.add(0,0,.4,2.0*wide,1.1,5.2*len,P.hull);
+    b.add(0,.85,-.9*len,1.6,.75,2.0,P.glow,{emissive:P.glow,emissiveIntensity:.6});
+    for(const s of [-1,1]){
+      b.add(s*2.35,.15,.2,.38,.38,5.4*len,P.metal,{tier:'detail'});
+      b.add(s*2.35,-.45,.2,.32,.32,5.0*len,P.metal,{tier:'detail'});
+      b.add(s*2.35,.35,-1.6,.3,.9,.3,P.accent,{tier:'detail'});
+      b.add(s*2.35,.35,.8,.3,.9,.3,P.accent,{tier:'detail'});
+      b.add(s*1.15,-.3,3.0*len,1.15,1.1,1.3,P.metal,{tier:'detail'});
+      b.add(s*1.15,-.3,3.75*len,.82,.8,.22,P.glow,{emissive:P.glow,emissiveIntensity:2.0});
+      b.add(s*1.5,.55,1.9*len,.24,.24,1.5,P.dark,{shape:'cyl',tier:'detail'});
+      b.add(s*1.5,.55,1.0*len,.35,.35,.35,P.glow,{emissive:0x7cf0d0,emissiveIntensity:1.3,shape:'oct'});
+    }
+    b.add(0,1.45,1.65*len,2.5,.16,2.5,P.metal,{shape:'oct',tier:'detail'});
+  } else {
+    // 侦察级：细长箭形楔体 + 三角翼 + 单座舱
+    b.add(0,0,.5,2.2*wide,1.0,4.9*len,P.hull);
+    b.add(0,0,-2.65*len,1.55*wide,.8,1.6,P.hull);
+    b.add(0,-.02,-3.85*len,.75,.52,1.3,P.accent,{shape:'cone'});
+    b.add(0,.62,-.9*len,1.45*wide,.16,3.4*len,P.accent,{tier:'detail'});
+    b.add(0,.85,-1.35*len,1.35*wide,.7,1.85*len,P.glow,{emissive:P.glow,emissiveIntensity:.6});
+    b.add(0,1.24,-1.45*len,1.05*wide,.12,1.4,P.dark,{tier:'detail'});
+    for(const s of [-1,1]){
+      b.add(s*2.05*wide,-.08,.95,2.1*wide,.28,2.5,P.hull);
+      b.add(s*3.35*wide,-.08,1.6,.42,.34,1.5,P.accent,{tier:'detail'});
+      b.add(s*3.55*wide,.1,.6,.22,.22,.22,P.glow,{emissive:P.glow,emissiveIntensity:1.6});
+      b.add(s*.95*wide,-.22,2.95*len,.95,.9,1.2,P.metal,{tier:'detail'});
+      b.add(s*.95*wide,-.22,3.65*len,.7,.7,.2,P.glow,{emissive:P.glow,emissiveIntensity:2.0});
+    }
+    b.add(0,1.15,2.15*len,.24,1.35,1.4,P.accent);
   }
-  if(detailed && Array.isArray(slots)){
+  if(detailed&&Array.isArray(slots)){
     let mi=0;
     slots.forEach(k=>{
-      const m=MODULES[k]; if(!m) return;
-      let pos;
-      if(k==='thruster') pos=[0,-.22,4.1*len];
-      else if(k==='shield') pos=[0,1.65,1.3];
-      else pos=MOUNTS[mi++%MOUNTS.length];
+      if(!MODULES[k]) return;
+      const isWep=!!WEAPON_DEF[k];
+      const pos=(k==='thruster')?[0,-.28,4.15*len]:(k==='shield')?[0,1.85,1.35]:MOUNTS[mi++%MOUNTS.length];
+      if(isWep){ const t=buildWeaponTurret(k,pos,wide,len,turrets); b.build(t.base); parent.add(t.base); parent.add(t.yaw); return; }
       const [x,y,z]=pos;
-      if(k==='mg'){
-        b.add(x,y,z,.28,.28,1.9,P.metal,{shape:'cyl',tier:'detail'});
-        b.add(x+.28,y,z,.28,.28,1.9,P.metal,{shape:'cyl',tier:'detail'});
-        b.add(x,y,z-1.05,.22,.22,.2,P.accent,{emissive:P.accent,emissiveIntensity:1.2,tier:'detail'});
-      } else if(k==='pulse'){
-        b.add(x,y,z,.62,.62,2.2,P.dark,{shape:'cyl',tier:'detail'});
-        b.add(x,y,z-1.2,.42,.42,.32,P.glow,{emissive:P.glow,emissiveIntensity:1.6});
-      } else if(k==='missile'){
-        b.add(x,y,z,.95,.75,1.5,P.dark,{tier:'detail'});
-        for(const dx of [-.28,0,.28]) b.add(x+dx,y+.42,z,.16,.12,.9,P.accent,{emissive:P.accent,emissiveIntensity:.9,tier:'detail'});
-      } else if(k==='thruster'){
-        b.add(x,y,z,1.4,1.35,1.1,P.dark,{shape:'cone',tier:'detail'});
-        b.add(x,y,z+.65,.9,.9,.2,0xffffff,{emissive:0x9ff6ff,emissiveIntensity:2.5});
+      if(k==='thruster'){
+        b.add(x,y,z,1.85,1.75,1.35,P.dark,{shape:'cone'});
+        b.add(x,y,z+.72,1.35,1.3,.22,0xffffff,{emissive:0x9ff6ff,emissiveIntensity:2.6});
+        const glow=new THREE.Mesh(UNIT,new THREE.MeshBasicMaterial({color:0x9ff6ff,fog:false}));
+        glow.position.set(x,y,z+1.25); glow.scale.set(.95,.95,.9); g.add(glow); fx.thrusterGlow=glow;
       } else if(k==='shield'){
-        b.add(x,y,z,1.45,.3,1.45,P.metal,{shape:'cyl',tier:'detail'});
-        b.add(x,y+.25,z,.7,.5,.7,P.glow,{emissive:P.glow,emissiveIntensity:1.5,shape:'oct'});
+        b.add(x,y,z,1.8,.34,1.8,P.metal,{shape:'cyl'});
+        b.add(x,y+.34,z,.9,.65,.9,P.glow,{emissive:P.glow,emissiveIntensity:1.7,shape:'oct'});
+        const ring=new THREE.Mesh(new THREE.TorusGeometry(1.55,.09,6,24),
+          new THREE.MeshBasicMaterial({color:0x7cf0d0,transparent:true,opacity:.45,depthWrite:false,fog:false}));
+        ring.rotation.x=Math.PI/2; ring.position.set(x,y+.15,z); g.add(ring); fx.shieldRing=ring;
       } else if(k==='cargo'){
-        b.add(x,y,z,1.1,.85,1.7,P.accent,{tier:'detail'});
-        b.add(x,y,z,1.25,.12,.25,P.metal,{tier:'detail'});
+        b.add(x,y,z,1.45,1.05,2.0,P.accent);
+        for(const s of [-1,1]) b.add(x+s*.85,y-.15,z-.55,.22,.85,1.3,P.metal,{tier:'detail'});
+        b.add(x,y+.62,z,1.25,.16,.45,P.glow,{emissive:0x7cf0d0,emissiveIntensity:1.1});
       }
     });
   }
-  b.build(g); parent.add(g); return g;
+  b.build(g); g.userData={turrets,...fx}; parent.add(g); return g;
 }
-function rebuildShipModel(){
+function rebuildShipModel(refit=false){
   if(!shipGroup) return;
   while(shipGroup.children.length) shipGroup.remove(shipGroup.children[0]);
   const s=activeShip(); if(!s) return;
   shipModel=buildShipModel(s.type,s.slots,shipGroup,true);
+  shipTurrets=shipModel.userData.turrets||[];
   shipGroup.scale.setScalar(S.ship*SHIP_TYPES[s.type].size);
+  if(refit){
+    shipRefitFx=1;
+    audioInit(); sfx.dock();
+    showToast('改装完成 · '+SHIP_TYPES[s.type].n+' / '+s.slots.map(k=>MODULES[k]?MODULES[k].n:'空槽').join(' + '));
+  }
 }
+let refitRing=null;
 function buildShip(){
   shipGroup=new THREE.Group(); scene.add(shipGroup); // 跨星域共享的玩家实体，不随 world 显隐
   rebuildShipModel();
+  refitRing=new THREE.Mesh(new THREE.TorusGeometry(3.4,.12,6,28),
+    new THREE.MeshBasicMaterial({color:0x7cf0d0,transparent:true,opacity:0,depthWrite:false,fog:false}));
+  refitRing.rotation.x=Math.PI/2; refitRing.visible=false; scene.add(refitRing);
 }
 
 // === 战舰：「堡垒级」战列巡洋舰「阿卡迪亚」+ 护航机编队 + 工业运输舰 ===
@@ -1856,7 +1949,11 @@ const sfx={
   dock:()=>{ tone(440,.12,'triangle',.055,0); tone(554,.12,'triangle',.055,.11); tone(659,.22,'triangle',.055,.22); },
   nav:()=>{ tone(523,.1,'square',.035,0); tone(784,.14,'square',.035,.1); },
   warn:()=>{ tone(190,.14,'sawtooth',.035,0); tone(150,.16,'sawtooth',.035,.17); },
-  warp:()=>{ tone(110,.42,'sawtooth',.05,0,720); tone(880,.18,'square',.035,.28,1320); }
+  warp:()=>{ tone(110,.42,'sawtooth',.05,0,720); tone(880,.18,'square',.035,.28,1320); },
+  mg:()=>tone(920,.055,'square',.024,0,460),
+  pulse:()=>{ tone(180,.22,'sawtooth',.046,0,640); tone(760,.12,'triangle',.024,.05,1180); },
+  missile:()=>{ tone(260,.22,'sawtooth',.032,0,90); tone(560,.08,'square',.014,0,240); },
+  impact:()=>tone(340,.07,'triangle',.022,0,120)
 };
 function audioSetEngine(level){
   if(!audioCtx||!engineGain) return;
@@ -2074,7 +2171,7 @@ function applySector(id, silent=false){
   rebuildFocusChips(cfg.chips);
   shipPos.copy(cfg.spawn()); speed=0; energy=1;
   for(const t of trail) t.life=0; // 跃迁后清掉旧星域尾焰
-  navActive=false; navTarget=null; dockTimer=0; returnTimer=0;
+  navActive=false; navTarget=null; dockTimer=0; returnTimer=0; safeTimer=0;
   docked=false; dockCelebrate=0; edgeWarned=false;
   edgeWarnEl.classList.remove('show'); boostBtn.classList.remove('on');
   input.x=input.y=input.boost=0; knob.style.transform='';
@@ -2188,8 +2285,18 @@ for(let i=0;i<ENEMY_MAX;i++)
 enemyMeshes.forEach(m=>m.instanceColor.needsUpdate=true);
 const enemyOutline=new THREE.InstancedMesh(UNIT,outlineMats.major,ENEMY_MAX);
 enemyOutline.frustumCulled=false; combatRoot.add(enemyOutline);
-const bulletMesh=new THREE.InstancedMesh(UNIT,celMaterial(P.glow,{emissive:P.glow,spec:false,rim:false}),BULLET_MAX);
-bulletMesh.frustumCulled=false; combatRoot.add(bulletMesh);
+const bulletMeshes={};
+for(const k of WEAPON_KEYS){
+  const d=WEAPON_DEF[k];
+  const im=new THREE.InstancedMesh(UNIT,celMaterial(d.col,{emissive:d.e,emissiveIntensity:k==='pulse'?2.2:1.4,spec:false,rim:false}),BULLET_MAX);
+  im.frustumCulled=false; combatRoot.add(im); bulletMeshes[k]=im;
+}
+// 炮口闪光池：预分配 12 个，开火瞬间在炮口亮起
+const muzzleFx=Array.from({length:12},()=>{
+  const m=new THREE.Mesh(new THREE.OctahedronGeometry(.55,0),
+    new THREE.MeshBasicMaterial({color:0xffe27a,transparent:true,opacity:0,depthWrite:false,fog:false}));
+  m.visible=false; combatRoot.add(m); return {mesh:m,life:0,maxLife:.08};
+});
 const ebulletMesh=new THREE.InstancedMesh(UNIT,celMaterial(0xff4a5e,{emissive:0xff4a5e,spec:false,rim:false}),EBULLET_MAX);
 ebulletMesh.frustumCulled=false; combatRoot.add(ebulletMesh);
 // RPG 掉落材料：权重 / 信用点 / 赛璐璐分色
@@ -2212,6 +2319,12 @@ hpFillMesh.frustumCulled=false; combatRoot.add(hpFillMesh);
 // 死亡爆炸碎片与冲击环：全部预分配，运行时零 Mesh 创建
 const debrisMesh=new THREE.InstancedMesh(UNIT,celMaterial(0xffb85a,{emissive:0xff7b3d,emissiveIntensity:.8,spec:false,rim:false}),DEBRIS_MAX);
 debrisMesh.frustumCulled=false; combatRoot.add(debrisMesh);
+// 敌机焦黑残骸：主体 + 断裂机翼，两个 InstancedMesh 批次
+const WRECK_MAX=14;
+const wreckBodyMesh=new THREE.InstancedMesh(UNIT,celMaterial(0x9c3b48,{emissive:0x5a1e26,emissiveIntensity:.45,spec:false,rim:false}),WRECK_MAX);
+wreckBodyMesh.frustumCulled=false; combatRoot.add(wreckBodyMesh);
+const wreckWingMesh=new THREE.InstancedMesh(UNIT,celMaterial(0x4a3348,{spec:false,rim:false}),WRECK_MAX);
+wreckWingMesh.frustumCulled=false; combatRoot.add(wreckWingMesh);
 const blastRings=Array.from({length:RING_MAX},()=>{
   const r=new THREE.Mesh(new THREE.RingGeometry(.85,1.15,8),
     new THREE.MeshBasicMaterial({color:0xffd45e,side:THREE.DoubleSide,transparent:true,opacity:0,depthWrite:false,fog:false}));
@@ -2226,7 +2339,7 @@ const enemies=Array.from({length:ENEMY_MAX},()=>({
   flash:0,flashOn:false,outpost:-1,role:'raider'
 }));
 const bullets=Array.from({length:BULLET_MAX},()=>({
-  alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),target:-1,life:0
+  alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),target:-1,life:0,kind:'mg',dmg:11,speed:52,turn:14,size:[.17,.17,1.15],shake:.1
 }));
 const ebullets=Array.from({length:EBULLET_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),life:0
@@ -2235,11 +2348,14 @@ const ores=Array.from({length:ORE_MAX},()=>({alive:false,pos:new THREE.Vector3()
 const debris=Array.from({length:DEBRIS_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),vel:new THREE.Vector3(),rot:0,spin:0,life:0,maxLife:.5,size:.3
 }));
+const wrecks=Array.from({length:WRECK_MAX},()=>({
+  alive:false,pos:new THREE.Vector3(),vel:new THREE.Vector3(),rot:0,spin:0,life:0,maxLife:10,sz:1,spark:0
+}));
 const ringFx=Array.from({length:RING_MAX},()=>({alive:false,life:0,pos:new THREE.Vector3()}));
 
 let combatActive=false, activeOutpost=-1, lostSight=0, hitFlashTimer=0, lootFeedTimer=0;
 let hull=80, maxHull=80, shield=0, invuln=0, skillCd=0;
-let fireCd=0, scanCd=0, lockIdx=-1;
+let fireCd=0, scanCd=0, lockIdx=-1, weaponCd={}, shipRecoil=0, camShake=0, safeTimer=0;
 let credits=0, fireLvl=0, salvoLvl=0;
 fleet=[{id:1,type:'scout',slots:['mg','mg','thruster'],tune:{rate:0,thrust:0},hp:80}];
 activeShipId=1;
@@ -2314,13 +2430,18 @@ function showLootFeed(m){
 }
 function syncHUD(){
   const hp=Math.ceil(hull), pct=Math.max(0,Math.round(hull/maxHull*100));
-  const key=hp+'|'+pct+'|'+maxHull+'|'+Math.ceil(shield)+'|'+activeShipId+'|'+activeOutpost+'|'+credits+'|'+matCount.join(',');
+  const aliveN=enemies.filter(e=>e.alive).length;
+  const slots=activeShip().slots.join(',');
+  const key=hp+'|'+pct+'|'+maxHull+'|'+Math.ceil(shield)+'|'+activeShipId+'|'+activeOutpost+'|'+credits+'|'+matCount.join(',')+'|'+aliveN+'|'+slots;
   if(key===lastHudKey) return;
   lastHudKey=key;
   hpNumEl.textContent=hp+'/'+maxHull+(shield>0?' +'+Math.ceil(shield):'');
   hpFillEl.style.transform='scaleX('+(pct/100)+')';
   hpFillEl.classList.toggle('low',pct<35);
-  waveBadgeEl.textContent=activeOutpost>=0?('交战 · '+OUTPOSTS[activeOutpost].name):SHIP_TYPES[activeShip().type].n;
+  const wName=shipStats().weapons.map(w=>WEAPON_DEF[w.type].n).join('+')||'无武装';
+  waveBadgeEl.textContent=activeOutpost>=0
+    ?('交战 · '+OUTPOSTS[activeOutpost].name+' · 余 '+aliveN)
+    :(SHIP_TYPES[activeShip().type].n+' · '+wName);
   creditTxtEl.textContent=credits.toLocaleString('en-US');
   for(let i=0;i<3;i++) cntEls[i].textContent=String(matCount[i]);
 }
@@ -2330,8 +2451,9 @@ function hideAllCombat(keepLoot=false){
     for(const m of enemyMeshes) m.setMatrixAt(i,_m4);
     enemyOutline.setMatrixAt(i,_m4); hpBgMesh.setMatrixAt(i,_m4); hpFillMesh.setMatrixAt(i,_m4);
   }
-  for(let i=0;i<BULLET_MAX;i++) bulletMesh.setMatrixAt(i,zeroMatrix());
+  for(const k of WEAPON_KEYS) for(let i=0;i<BULLET_MAX;i++) bulletMeshes[k].setMatrixAt(i,zeroMatrix());
   for(let i=0;i<EBULLET_MAX;i++) ebulletMesh.setMatrixAt(i,zeroMatrix());
+  muzzleFx.forEach(f=>{ f.life=0; f.mesh.visible=false; });
   for(let i=0;i<ENEMY_MAX;i++){
     enemies[i].flash=0; enemies[i].flashOn=false;
     for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(i,FLASH_WHITE);
@@ -2339,19 +2461,23 @@ function hideAllCombat(keepLoot=false){
   enemyMeshes.forEach(m=>{ m.instanceMatrix.needsUpdate=true; m.instanceColor.needsUpdate=true; });
   enemyOutline.instanceMatrix.needsUpdate=true;
   hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
-  bulletMesh.instanceMatrix.needsUpdate=true; ebulletMesh.instanceMatrix.needsUpdate=true;
+  WEAPON_KEYS.forEach(k=>bulletMeshes[k].instanceMatrix.needsUpdate=true);
+  ebulletMesh.instanceMatrix.needsUpdate=true;
   if(!keepLoot){
     for(const m of oreMeshes) for(let i=0;i<ORE_POOL;i++) m.setMatrixAt(i,zeroMatrix());
     for(let i=0;i<DEBRIS_MAX;i++) debrisMesh.setMatrixAt(i,zeroMatrix());
+    for(let i=0;i<WRECK_MAX;i++){ wreckBodyMesh.setMatrixAt(i,zeroMatrix()); wreckWingMesh.setMatrixAt(i,zeroMatrix()); }
+    wrecks.forEach(w=>w.alive=false);
     oreMeshes.forEach(m=>m.instanceMatrix.needsUpdate=true);
     debrisMesh.instanceMatrix.needsUpdate=true;
+    wreckBodyMesh.instanceMatrix.needsUpdate=true; wreckWingMesh.instanceMatrix.needsUpdate=true;
     blastRings.forEach(r=>r.visible=false);
   }
   lockRing.visible=false;
 }
 function activateOutpost(idx){
   const o=OUTPOSTS[idx]; if(!o||combatActive||outpostState[idx].cleared) return;
-  combatActive=true; activeOutpost=idx; lostSight=0; lockIdx=-1; fireCd=0;
+  combatActive=true; activeOutpost=idx; lostSight=0; lockIdx=-1; fireCd=0; weaponCd={};
   const total=o.count+1;
   for(let k=0;k<total;k++){
     const slot=enemies.findIndex(x=>!x.alive); if(slot<0) break;
@@ -2371,7 +2497,7 @@ function activateOutpost(idx){
   alertBtn.classList.add('on'); alertBtn.textContent='解除';
   navActive=false; navTarget=null; // 遇敌立即接管航行，避免自动导航把船拖离交战区
   setFocus('ship',true); syncHUD(); // 平滑跟随，不重置玩家手调的视角与缩放
-  sfx.warn(); showToast('接敌 · '+o.name+'（'+total+' 目标）· 自动火控已接管');
+  sfx.warn(); showToast('接敌 · '+o.name+'（'+total+' 目标）');
 }
 function endCombat(keepLoot=false){
   combatActive=false; activeOutpost=-1; lostSight=0; skillCd=0; invuln=0;
@@ -2404,6 +2530,27 @@ function spawnRing(pos){
   const r=ringFx.find(x=>!x.alive); if(!r) return;
   r.alive=true; r.life=.42; r.pos.copy(pos);
 }
+function spawnMuzzleFlash(pos,col){
+  const f=muzzleFx.find(x=>x.life<=0); if(!f) return;
+  f.life=f.maxLife; f.mesh.visible=true; f.mesh.position.copy(pos);
+  f.mesh.material.color.setHex(col||0xffe27a); f.mesh.scale.setScalar(1);
+}
+function spawnWreck(pos,sz){
+  const w=wrecks.find(x=>!x.alive); if(!w) return;
+  w.alive=true; w.pos.copy(pos); w.maxLife=10; w.life=w.maxLife; w.sz=sz;
+  w.vel.set((Math.random()-.5)*2.4,(Math.random()-.3)*1.2,(Math.random()-.5)*2.4);
+  w.rot=Math.random()*6.28; w.spin=(Math.random()-.5)*1.0; w.spark=.2;
+}
+function spawnHitSparks(pos,n){
+  const cnt=n||4;
+  for(let k=0;k<cnt;k++){
+    const d=debris.find(x=>!x.alive); if(!d) return;
+    d.alive=true; d.pos.copy(pos);
+    d.vel.set((Math.random()-.5)*11,(Math.random()-.2)*8,(Math.random()-.5)*11);
+    d.rot=Math.random()*6.28; d.spin=(Math.random()-.5)*18;
+    d.maxLife=.18+Math.random()*.18; d.life=d.maxLife; d.size=.12+Math.random()*.16;
+  }
+}
 function spawnOre(pos){
   const n=1+((Math.random()*3)|0);
   for(let k=0;k<n;k++){
@@ -2417,7 +2564,8 @@ function spawnOre(pos){
 }
 function killEnemy(i){
   const e=enemies[i];
-  e.alive=false; spawnDebris(e.pos); spawnRing(e.pos); spawnOre(e.pos);
+  e.alive=false; spawnDebris(e.pos); spawnWreck(e.pos,ENEMY_VISUAL(e)); spawnRing(e.pos); spawnOre(e.pos);
+  camShake=Math.min(1.4,camShake+.35);
   if(e.role==='core') for(let k=0;k<2;k++){
     const o=ores.find(x=>!x.alive); if(!o) break;
     o.alive=true; o.type=2; o.life=16; o.pos.copy(e.pos);
@@ -2434,20 +2582,46 @@ function hurtPlayer(dmg){
   clearTimeout(hitFlashTimer); hitFlashTimer=setTimeout(()=>hitFlashEl.classList.remove('on'),120);
   cvPos.copy(shipPos); cvPos.y+=2.2; floatText((absorbed>0?'护盾 -':'')+dmg,cvPos,'dmg');
 }
+function fireWeapon(w,targetIdx,spread,ti){
+  const turret=shipTurrets[ti>=0?ti:(shipTurrets.findIndex(t=>t.userData.kind===w.type))];
+  cvPos.copy(shipPos);
+  if(turret&&shipGroup){
+    turret.updateWorldMatrix(true,false);
+    cvPos.copy(turret.userData.muzzle).applyMatrix4(turret.matrixWorld);
+    turret.userData.recoil=1; turret.userData.charge=1;
+  }
+  const aim=targetIdx>=0&&enemies[targetIdx]?enemies[targetIdx].pos:null;
+  let count=0;
+  for(let b=0;b<w.barrels;b++){
+    const bl=bullets.find(x=>!x.alive); if(!bl) break;
+    bl.alive=true; bl.pos.copy(cvPos); bl.life=w.life; bl.target=targetIdx;
+    bl.kind=w.type; bl.dmg=w.dmg; bl.speed=w.speed; bl.turn=w.turn; bl.size=w.size; bl.shake=w.shake;
+    cvDir.subVectors(aim||tmp.copy(cvPos).addScaledVector(fwd,25),bl.pos).normalize();
+    if(spread||b>0) cvDir.applyAxisAngle(Y_AXIS,(b-(w.barrels-1)/2)*.16+(spread||0));
+    bl.dir.copy(cvDir); count++;
+  }
+  if(count){
+    spawnMuzzleFlash(cvPos,w.col);
+    shipRecoil=Math.min(1.2,shipRecoil+w.recoil*.38);
+    camShake=Math.min(1.4,camShake+w.shake);
+    sfx[w.type]();
+  }
+  return count;
+}
 function fireSalvo(){
   if(!combatActive||skillCd>0) return;
   skillCd=salvoCdMax();
+  const st=shipStats(), weapons=st.weapons.length?st.weapons:[{type:'mg',slot:0,interval:.42,dmg:11,damage:11,
+    barrels:1,speed:52,turn:14,size:WEAPON_DEF.mg.size,col:WEAPON_DEF.mg.col,recoil:.3,life:1.5,shake:.1}];
   const targets=enemies.map((e,i)=>({e,i})).filter(o=>o.e.alive&&o.e.pos.distanceTo(shipPos)<COMBAT_RANGE+8);
   let count=0;
-  for(let k=0;k<8;k++){
-    const bl=bullets.find(x=>!x.alive); if(!bl) break;
-    bl.alive=true; bl.pos.copy(shipPos); bl.life=2.6;
-    bl.target=targets.length?targets[k%targets.length].i:-1;
-    cvDir.subVectors(bl.target>=0?enemies[bl.target].pos:shipPos.clone().addScaledVector(fwd,20),bl.pos).normalize();
-    bl.dir.copy(cvDir).applyAxisAngle(Y_AXIS,(k-3.5)*.22);
-    count++;
-  }
-  sfx.blast(); showToast('齐射 · 同时发射 '+count+' 发追踪弹');
+  weapons.forEach((w,wi)=>{
+    for(let k=0;k<2;k++){
+      const ti=targets.length?targets[(wi*2+k)%targets.length].i:-1;
+      count+=fireWeapon(w,ti,(k-.5)*.18,wi);
+    }
+  });
+  sfx.blast(); showToast('齐射 · '+count+' 发全武器齐发');
 }
 alertBtn.addEventListener('click',()=>{
   audioInit(); sfx.click();
@@ -2539,7 +2713,7 @@ function closeHangar(){ hangarPanel.classList.remove('show'); }
 function callShip(id){
   if(combatActive){ showToast('交战中无法切换舰船'); return false; }
   const next=fleet.find(s=>s.id===id); if(!next||next.id===activeShipId) return false;
-  activeShipId=id; saveProgress(); syncShipVitals(false);
+  activeShipId=id; saveProgress(); syncShipVitals(false); rebuildShipModel(true);
   hull=next.hp; shield=0;
   rebuildShipModel(); refreshHangarSlots(); syncHUD(); renderHangar();
   sfx.dock(); showToast('已调用「'+SHIP_TYPES[next.type].n+'」 · 原舰自动返航入位');
@@ -2632,7 +2806,7 @@ function renderHangar(){
             credits-=m.cost; cur.slots[pendingSlot]=k;
             showToast('已装配 '+m.n+' · 3D 外形已更新');
           }
-          saveProgress(); syncShipVitals(true); rebuildShipModel(); refreshHangarSlots(); syncHUD(); renderHangar();
+          saveProgress(); syncShipVitals(true); rebuildShipModel(true); refreshHangarSlots(); syncHUD(); renderHangar();
         },installed,!ok&&!installed));
     });
   } else {
@@ -2729,6 +2903,23 @@ document.getElementById('dockNow').addEventListener('click',()=>{
 
 function updateLootFx(dt,t){
   const st=shipStats();
+  // 敌机残骸：焦黑船体缓慢翻滚、间歇冒火花，10s 后解体消失
+  for(let i=0;i<WRECK_MAX;i++){
+    const w=wrecks[i];
+    if(!w.alive){ wreckBodyMesh.setMatrixAt(i,zeroMatrix()); wreckWingMesh.setMatrixAt(i,zeroMatrix()); continue; }
+    w.life-=dt;
+    if(w.life<=0){ w.alive=false; wreckBodyMesh.setMatrixAt(i,zeroMatrix()); wreckWingMesh.setMatrixAt(i,zeroMatrix()); continue; }
+    w.vel.multiplyScalar(Math.max(0,1-dt*.8));
+    w.pos.addScaledVector(w.vel,dt); w.rot+=w.spin*dt;
+    w.spark-=dt;
+    if(w.spark<=0){ w.spark=.35+Math.random()*.5; spawnHitSparks(w.pos,1); }
+    const s=w.sz*Math.min(1,w.life/2);
+    _q.setFromAxisAngle(Y_AXIS,w.rot);
+    _m4.compose(w.pos,_q,_s.set(1.35*s,.55*s,2.4*s)); wreckBodyMesh.setMatrixAt(i,_m4);
+    cvRight.set(Math.cos(w.rot),0,-Math.sin(w.rot));
+    cvPos.copy(w.pos).addScaledVector(cvRight,1.25*s);
+    _m4.compose(cvPos,_q,_s.set(2.6*s,.16*s,.7*s)); wreckWingMesh.setMatrixAt(i,_m4);
+  }
   for(let i=0;i<DEBRIS_MAX;i++){
     const d=debris[i]; if(!d.alive){ debrisMesh.setMatrixAt(i,zeroMatrix()); continue; }
     d.life-=dt;
@@ -2766,7 +2957,7 @@ function updateLootFx(dt,t){
     if(o.life<=0){ o.alive=false; continue; }
     const idx=oreCounts[o.type]++;
     if(idx<ORE_POOL){
-      const sz=o.type===0?.34:(o.type===1?.42:.38);
+      const sz=(o.type===0?.34:(o.type===1?.42:.38))*(o.life<3?(Math.sin(t*18+i)>0?1:.45):1);
       _m4.compose(o.pos,_q.setFromAxisAngle(Y_AXIS,t*2+i),_s.set(sz,sz*1.4,sz));
       oreMeshes[o.type].setMatrixAt(idx,_m4);
     }
@@ -2776,17 +2967,36 @@ function updateLootFx(dt,t){
     oreMeshes[k].instanceMatrix.needsUpdate=true;
   }
   debrisMesh.instanceMatrix.needsUpdate=true;
+  wreckBodyMesh.instanceMatrix.needsUpdate=true; wreckWingMesh.instanceMatrix.needsUpdate=true;
 }
 function updateCombat(dt,t){
   const ss=shipStats();
   // 船体归零：无论交战或被恒星灼烧，都按当前舰型上限紧急修复并脱离交战，保留已掉落材料
   if(hull<=0){
     sfx.warn(); showToast('船体受损 · 紧急修复完成，已脱离交战并返航');
-    endCombat(true); hull=Math.max(1,Math.round(maxHull*.75)); shield=0; invuln=2.5;
+    endCombat(true); hull=Math.max(1,Math.round(maxHull*.75)); shield=0; safeTimer=2.5;
     returnTimer=2.2; saveProgress(); syncHUD();
     return;
   }
   if(ss.shieldMax>0&&shield<ss.shieldMax) shield=Math.min(ss.shieldMax,shield+3*dt);
+  if(safeTimer>0) safeTimer=Math.max(0,safeTimer-dt);
+  // 后坐 / 镜头震动 / 炮口闪光：交战与非交战都持续衰减，避免停火后卡住
+  shipRecoil=Math.max(0,shipRecoil-dt*5);
+  camShake=Math.max(0,camShake-dt*3.2);
+  for(const f of muzzleFx){
+    if(f.life<=0){ f.mesh.visible=false; continue; }
+    f.life-=dt;
+    if(f.life<=0){ f.mesh.visible=false; continue; }
+    const k=f.life/f.maxLife;
+    f.mesh.scale.setScalar(.5+(1-k)*1.6);
+    f.mesh.material.opacity=k*.9;
+    f.mesh.rotation.y+=dt*8;
+  }
+  for(const tur of shipTurrets){
+    tur.userData.recoil=Math.max(0,tur.userData.recoil-dt*9);
+    tur.userData.charge=Math.max(0,tur.userData.charge-dt*3);
+    if(tur.userData.barrel) tur.userData.barrel.position.z=tur.userData.recoil*.48;
+  }
   for(let i=0;i<OUTPOSTS.length;i++){
     const o=OUTPOSTS[i], st=outpostState[i];
     outpostMarkers[i].visible=o.sector===sectorId&&!st.cleared&&!combatActive;
@@ -2796,11 +3006,11 @@ function updateCombat(dt,t){
   if(!combatActive){
     for(let i=0;i<OUTPOSTS.length;i++){
       const o=OUTPOSTS[i];
-      if(returnTimer<=0&&dockTimer<=0&&invuln<=0&&o.sector===sectorId&&!outpostState[i].cleared&&shipPos.distanceTo(o.pos)<24&&shipPos.distanceTo(carrierPos())>28){
+      if(returnTimer<=0&&dockTimer<=0&&safeTimer<=0&&o.sector===sectorId&&!outpostState[i].cleared&&shipPos.distanceTo(o.pos)<24&&shipPos.distanceTo(carrierPos())>28){
         activateOutpost(i); break;
       }
     }
-    if(ores.some(o=>o.alive)||debris.some(d=>d.alive)||ringFx.some(r=>r.alive)) updateLootFx(dt,t);
+    if(ores.some(o=>o.alive)||debris.some(d=>d.alive)||ringFx.some(r=>r.alive)||wrecks.some(w=>w.alive)) updateLootFx(dt,t);
     return;
   }
   if(invuln>0) invuln-=dt;
@@ -2815,19 +3025,23 @@ function updateCombat(dt,t){
       if(d<bd){ bd=d; lockIdx=i; }
     }
   }
-  // 自动普攻：由当前舰型组件与调教决定射速/伤害/弹道，无需准星
+  // 炮塔转向锁定目标 + 后坐回弹 + 各武器按自身射速独立开火
   const st=shipStats();
-  fireCd-=dt;
-  if(fireCd<=0&&lockIdx>=0&&enemies[lockIdx].alive){
-    fireCd=st.fireInterval;
-    for(let b=0;b<st.barrels;b++){
-      const bl=bullets.find(x=>!x.alive); if(!bl) break;
-      bl.alive=true; bl.pos.copy(shipPos).addScaledVector(fwd,-1.2); bl.target=lockIdx; bl.life=2.4;
-      bl.dir.subVectors(enemies[lockIdx].pos,bl.pos).normalize();
-      if(st.barrels>1) bl.dir.applyAxisAngle(Y_AXIS,(b-(st.barrels-1)/2)*.14);
+  const aimTarget=lockIdx>=0&&enemies[lockIdx]?enemies[lockIdx].pos:null;
+  if(shipGroup&&shipTurrets.length){
+    shipGroup.updateWorldMatrix(true,false);
+    cvProj.copy(aimTarget||tmp.copy(shipPos).addScaledVector(fwd,24));
+    shipGroup.worldToLocal(cvProj);
+    for(const tur of shipTurrets){
+      const yawT=Math.atan2(-(cvProj.x-tur.position.x),-(cvProj.z-tur.position.z));
+      const diff=((yawT-tur.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
+      tur.rotation.y+=diff*Math.min(1,dt*9);
     }
-    sfx.shot();
   }
+  st.weapons.forEach((w,wi)=>{
+    weaponCd[w.slot]=(weaponCd[w.slot]||0)-dt;
+    if(weaponCd[w.slot]<=0&&aimTarget){ weaponCd[w.slot]=w.interval; fireWeapon(w,lockIdx,0,wi); }
+  });
   // 敌机螺旋逼近，环绕后侧掠开火 + 头顶血条
   let enemyColorDirty=false;
   for(let i=0;i<ENEMY_MAX;i++){
@@ -2897,30 +3111,44 @@ function updateCombat(dt,t){
       enemyOutline.setMatrixAt(i,_m4); hpBgMesh.setMatrixAt(i,_m4); hpFillMesh.setMatrixAt(i,_m4);
     }
   }
-  // 友方追踪弹
+  // 三类武器差异化弹道：机械枪高速曳光 / 脉冲炮蓄能 plasma / 导弹曲线追踪 + 溅射
+  const bulletCounts={mg:0,pulse:0,missile:0};
+  for(const k of WEAPON_KEYS) for(let i=0;i<BULLET_MAX;i++) bulletMeshes[k].setMatrixAt(i,zeroMatrix());
   for(let i=0;i<BULLET_MAX;i++){
-    const b=bullets[i]; if(!b.alive){ bulletMesh.setMatrixAt(i,zeroMatrix()); continue; }
+    const b=bullets[i]; if(!b.alive) continue;
     b.life-=dt;
     if(b.target>=0&&enemies[b.target].alive){
       cvDir.subVectors(enemies[b.target].pos,b.pos).normalize();
-      b.dir.lerp(cvDir,Math.min(1,dt*9)).normalize();
+      b.dir.lerp(cvDir,Math.min(1,dt*b.turn)).normalize();
     }
-    b.pos.addScaledVector(b.dir,34*dt);
+    b.pos.addScaledVector(b.dir,b.speed*dt);
+    if(b.kind==='missile'&&Math.random()<dt*10) spawnHitSparks(b.pos,1);
     let hit=false;
+    const rad=b.kind==='pulse'?2.25:(b.kind==='missile'?2.05:1.85);
     for(let k=0;k<ENEMY_MAX;k++){
       const e=enemies[k]; if(!e.alive) continue;
       const esz=ENEMY_VISUAL(e);
-      if(b.pos.distanceToSquared(e.pos)<1.9*esz*esz){
-        e.hp-=st.damage; e.flash=.08; hit=true;
+      if(b.pos.distanceToSquared(e.pos)<rad*rad*esz*esz){
+        e.hp-=b.dmg; e.flash=.08; hit=true;
+        spawnHitSparks(b.pos,b.kind==='pulse'?7:4);
+        camShake=Math.min(1.4,camShake+b.shake*.8);
+        sfx.impact();
+        if(b.kind==='pulse') spawnRing(b.pos);
+        if(b.kind==='missile') for(let q=0;q<ENEMY_MAX;q++){
+          const o=enemies[q]; if(!o.alive||q===k) continue;
+          if(o.pos.distanceToSquared(b.pos)<25){ o.hp-=b.dmg*.4; o.flash=.08; if(o.hp<=0) killEnemy(q); }
+        }
         if(e.hp<=0) killEnemy(k);
         break;
       }
     }
-    if(hit||b.life<=0){ b.alive=false; bulletMesh.setMatrixAt(i,zeroMatrix()); }
-    else{
-      _q.setFromUnitVectors(Z_AXIS,b.dir);
-      _m4.compose(b.pos,_q,_s.set(.22,.22,.9)); bulletMesh.setMatrixAt(i,_m4);
-    }
+    if(hit||b.life<=0){ b.alive=false; continue; }
+    const idx=bulletCounts[b.kind]++;
+    if(idx>=BULLET_MAX) continue;
+    _q.setFromUnitVectors(Z_AXIS,b.dir);
+    const sz=b.size, stretch=b.kind==='pulse'?(1+.18*Math.sin(t*24+i)):1;
+    _m4.compose(b.pos,_q,_s.set(sz[0],sz[1],sz[2]*stretch));
+    bulletMeshes[b.kind].setMatrixAt(idx,_m4);
   }
   // 敌方慢速弹
   for(let i=0;i<EBULLET_MAX;i++){
@@ -2938,7 +3166,8 @@ function updateCombat(dt,t){
   enemyMeshes.forEach(m=>{ m.instanceMatrix.needsUpdate=true; if(enemyColorDirty) m.instanceColor.needsUpdate=true; });
   enemyOutline.instanceMatrix.needsUpdate=true;
   hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
-  bulletMesh.instanceMatrix.needsUpdate=true; ebulletMesh.instanceMatrix.needsUpdate=true;
+  WEAPON_KEYS.forEach(k=>bulletMeshes[k].instanceMatrix.needsUpdate=true);
+  ebulletMesh.instanceMatrix.needsUpdate=true;
   debrisMesh.instanceMatrix.needsUpdate=true;
   if(lockIdx>=0&&enemies[lockIdx].alive){
     lockRing.visible=true; lockRing.position.copy(enemies[lockIdx].pos);
@@ -3078,7 +3307,7 @@ function animate(){
   shipPitch+=(-mag*.07-shipPitch)*Math.min(1,dt*4);
   energy=THREE.MathUtils.clamp(energy+(boosting?-dt*.22:dt*.1),0,1);
 
-  shipGroup.position.set(shipPos.x,shipPos.y+Math.sin(t*1.9)*.16,shipPos.z);
+  shipGroup.position.set(shipPos.x-fwd.x*shipRecoil*.36,shipPos.y+Math.sin(t*1.9)*.16,shipPos.z-fwd.z*shipRecoil*.36);
   shipGroup.rotation.set(shipPitch,shipYaw,shipRoll);
   shipGroup.updateMatrixWorld();
   emitTrail(shipGroup,boosting||speed>7);
@@ -3116,13 +3345,37 @@ function animate(){
   for(const r of debrisGroup.userData.rocks){
     r.rotation.x+=r.userData.spin.x*dt; r.rotation.y+=r.userData.spin.y*dt; r.rotation.z+=r.userData.spin.z*dt;
   }
+  // 组件动态：推进喷焰随调教伸缩、护盾环旋转、改装扫描闪光
+  if(shipModel&&shipModel.userData){
+    const ud=shipModel.userData, cur=activeShip();
+    if(ud.thrusterGlow){
+      const th=1+Math.max(0,cur.tune.thrust)*.18+(boosting?.7:0)+Math.sin(t*22)*.12;
+      ud.thrusterGlow.scale.set(.95*th,.95*th,.9*th);
+    }
+    if(ud.shieldRing){
+      ud.shieldRing.rotation.z=t*1.6;
+      ud.shieldRing.material.opacity=combatActive?.72:(shield>0?.45:.22);
+    }
+  }
+  shipRefitFx=Math.max(0,shipRefitFx-dt*1.8);
+  if(refitRing){
+    refitRing.visible=shipRefitFx>0;
+    if(refitRing.visible){
+      refitRing.position.copy(shipGroup.position);
+      refitRing.material.opacity=shipRefitFx*.9;
+      refitRing.scale.setScalar(1.45-shipRefitFx*.65);
+      refitRing.rotation.z=t*4;
+    }
+  }
   updateDust(); updateGuide(t); updateHeliosSector(t); updateCombat(dt,t); updateDrones(dt,t);
 
   camGoal.copy(focusPoints[focus]());
   camTarget.lerp(camGoal,Math.min(1,dt*(focus==='ship'?4:2.6)));
   const p=camPitch, d=focus==='ship'?(camDist+(boosting?2.5:0)):camDist;
-  camera.position.set(camTarget.x+Math.sin(camYaw)*Math.cos(p)*d,
-    camTarget.y+Math.sin(p)*d, camTarget.z+Math.cos(camYaw)*Math.cos(p)*d);
+  const shake=camShake*.32;
+  camera.position.set(camTarget.x+Math.sin(camYaw)*Math.cos(p)*d+(Math.random()-.5)*shake,
+    camTarget.y+Math.sin(p)*d+(Math.random()-.5)*shake,
+    camTarget.z+Math.cos(camYaw)*Math.cos(p)*d+(Math.random()-.5)*shake);
   camera.lookAt(camTarget);
   camera.fov+=((boosting?S.fov+6:S.fov)-camera.fov)*Math.min(1,dt*4);
   camera.updateProjectionMatrix();
