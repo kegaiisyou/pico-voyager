@@ -43,7 +43,8 @@
   #brand .t{ font-size:var(--fs3); font-weight:800; letter-spacing:.4px; white-space:nowrap; }
   #brand .t b{ color:var(--orange); }
   #brand .s{ font-size:var(--fs1); color:var(--cyan); letter-spacing:.4px; margin-top:2px; white-space:nowrap; }
-  #tools{ display:grid; grid-template-columns:repeat(3,60px); gap:2px; pointer-events:auto; flex-shrink:0; position:relative; z-index:7; }
+  /* 顶部工具组已整体迁入船长终端，DOM 保留以兼容事件入口 */
+  #tools{ display:none; }
   /* 命中盒 ≥60×44，视觉框内缩，保证移动端可点且文字不折行 */
   #tools .btn{ position:relative; isolation:isolate; appearance:none; border:0; background:transparent;
                box-shadow:none; min-width:60px; min-height:44px; padding:0; font-size:var(--fs1);
@@ -241,10 +242,15 @@
   #hangarPanel .tuneRow input{ flex:1; accent-color:var(--cyan); height:36px; }
   #hangarPanel .tuneRow b{ flex:0 0 36px; text-align:right; color:var(--cyan); font-size:var(--fsn); font-variant-numeric:tabular-nums; }
 
-  /* === 船长终端：默认收起区域与雷达，按需从终端设置常显 === */
-  body.compact #brand,body.compact #caption,body.compact #radar{ display:none; }
-  body.compact.brand-pin #brand{ display:block; }
+  /* === 船长终端：默认只留摇杆/推进/终端，其余按需从终端设置常显 === */
+  body.compact #top,body.compact #caption,body.compact #radar,
+  body.compact #vitals,body.compact #wallet,body.compact #status{ display:none; }
+  body.compact.brand-pin #top{ display:flex; }
   body.compact.radar-pin #radar{ display:block; }
+  body.compact.wallet-pin #wallet{ display:block; }
+  body.compact.status-pin #status{ display:block; }
+  body.compact.combat #vitals{ display:block; }
+  body.compact #engineRow{ display:none; }
   #termBtn{ position:fixed; z-index:6; left:calc(var(--safe-l) + var(--s4) + var(--s2));
             bottom:calc(var(--safe-b) + 302px); width:88px; min-height:44px;
             border:var(--bw) solid var(--line); background:var(--panel3); color:var(--ink);
@@ -278,6 +284,10 @@
   #terminalBody .tile b{ display:block; font-size:var(--fs2); }
   #terminalBody .tile small{ display:block; font-size:var(--fs1); color:var(--muted); margin-top:2px; line-height:1.5; }
   #terminalBody .tile .btn{ margin-top:var(--s2); min-height:44px; width:100%; }
+  #terminalBody .termGrid{ display:grid; grid-template-columns:repeat(2,1fr); gap:var(--s2); }
+  #terminalBody .termGrid .btn{ margin:0; width:100%; min-height:44px; padding:0 var(--s2); font-size:var(--fs2); }
+  #terminalBody .termGrid .btn:last-child{ grid-column:span 2; }
+  #terminalBody .termNote{ margin:var(--s2) 0 0; font-size:var(--fs1); color:var(--dim); line-height:1.5; }
   #terminal .dlg-foot{ flex:0 0 auto; display:flex; gap:var(--s2); padding:var(--s2);
                        border-top:var(--bw) solid var(--line); }
   #terminal .dlg-foot .btn{ flex:1; }
@@ -2420,7 +2430,6 @@ returnBtn.addEventListener('pointerdown',e=>{
   returnTimer=2.4; dockTimer=0; docked=false; dockCelebrate=0; navActive=false; navTarget=null;
   input.x=input.y=input.boost=0; knob.style.transform='';
   boostBtn.classList.remove('on');
-  showToast('自动返航 · 返回「灯塔」星港航道');
 });
 // === 星图雷达：2D Canvas 按相机朝向投影地标，点击标记自动导航 ===
 const radarBtn=document.getElementById('radar'), radarCv=document.getElementById('radarCv');
@@ -2500,11 +2509,11 @@ radarBtn.addEventListener('pointerdown',e=>{
   const x=(e.clientX-r.left)/r.width*radarCv.width, y=(e.clientY-r.top)/r.height*radarCv.height;
   let best=null, bd=24;
   for(const hit of radarHits){ const d=Math.hypot(hit.x-x,hit.y-y); if(d<bd){ bd=d; best=hit.lm; } }
-  if(!best){ showToast('点击雷达上的标记可自动导航'); return; }
-  if(best.bg){ showToast(best.n+' · 远景背景天体，无碰撞与停靠，可切视角栏观看特写'); return; }
+  if(!best) return;
+  if(best.bg){ showToast(best.n+' · 远景背景天体，无碰撞与停靠'); return; }
   navTarget=best.p.clone(); navActive=true; returnTimer=0; dockTimer=0; docked=false; dockCelebrate=0;
   input.x=input.y=input.boost=0; knob.style.transform=''; boostBtn.classList.remove('on');
-  sfx.nav(); showToast('自动导航 · 前往'+best.n);
+  sfx.nav();
 });
 
 // === 星域航图与星门跃迁：整组显隐切换，坐标归零，只驻留当前星域 ===
@@ -2810,7 +2819,7 @@ let combatActive=false, activeOutpost=-1, lostSight=0, hitFlashTimer=0, lootFeed
 let hull=80, maxHull=80, shield=0, invuln=0, skillCd=0;
 let fireCd=0, scanCd=0, lockIdx=-1, weaponCd={}, weaponState={}, shipRecoil=0, camShake=0, safeTimer=0;
 let credits=0, fireLvl=0, salvoLvl=0, fuel=100, tradePermit=0;
-let gateDebt=0, visited=['lighthouse'], radarPin=false;
+let gateDebt=0, visited=['lighthouse'], radarPin=false, statusPin=false, walletPin=false;
 const GATE_FEE=100;
 let rep={federation:0,guild:0,front:0};
 function maxShopTier(){
@@ -2831,6 +2840,7 @@ try{
     salvoLvl=Math.min(2,Math.max(0,sv.salvoLvl|0));
     fuel=Math.max(0,Math.min(100,sv.fuel??100)); tradePermit=sv.tradePermit?1:0;
     gateDebt=Math.max(0,sv.gateDebt|0); radarPin=!!sv.radarPin;
+    statusPin=!!sv.statusPin; walletPin=!!sv.walletPin;
     if(Array.isArray(sv.visited)&&sv.visited.length) visited=sv.visited.filter(x=>SECTORS[x]);
     if(sv.rep) for(const k of ['federation','guild','front']) rep[k]=Math.max(0,sv.rep[k]|0);
     if(Array.isArray(sv.quests)) sv.quests.forEach((q,i)=>{
@@ -2853,7 +2863,7 @@ try{
 function saveProgress(){
   const cur=activeShip(); if(cur) cur.hp=Math.ceil(hull);
   try{ localStorage.setItem('pico_voyager_save',JSON.stringify({
-    credits,fireLvl,salvoLvl,fuel,tradePermit,gateDebt,visited,radarPin,
+    credits,fireLvl,salvoLvl,fuel,tradePermit,gateDebt,visited,radarPin,statusPin,walletPin,
     rep,quests:outpostState.map(o=>o.quest),fleet,activeShipId
   })); }catch(e){}
 }
@@ -2969,6 +2979,7 @@ function activateOutpost(idx){
   }
   enemyMeshes.forEach(m=>m.instanceColor.needsUpdate=true);
   skillBtn.classList.add('show'); vitalsEl.classList.add('alert'); captionEl.classList.add('hide');
+  document.body.classList.add('combat');
   alertBtn.classList.add('on'); alertBtn.textContent='解除';
   navActive=false; navTarget=null; // 遇敌立即接管航行，避免自动导航把船拖离交战区
   setFocus('ship',true); syncHUD(); // 平滑跟随，不重置玩家手调的视角与缩放
@@ -2980,6 +2991,7 @@ function endCombat(keepLoot=false){
   ebullets.forEach(b=>b.alive=false);
   if(!keepLoot){ ores.forEach(o=>o.alive=false); debris.forEach(d=>d.alive=false); ringFx.forEach(r=>r.alive=false); }
   skillBtn.classList.remove('show'); vitalsEl.classList.remove('alert');
+  document.body.classList.remove('combat');
   captionEl.classList.remove('hide'); lootFeedEl.classList.remove('show');
   alertBtn.classList.remove('on'); alertBtn.textContent='警报';
   hideAllCombat(keepLoot); syncHUD();
@@ -3107,7 +3119,7 @@ function fireSalvo(){
       count+=fireWeapon(w,ti,(k-.5)*.18,wi);
     }
   });
-  sfx.blast(); showToast('齐射 · '+count+' 发全武器齐发');
+  sfx.blast();
 }
 alertBtn.addEventListener('click',()=>{
   audioInit(); sfx.click();
@@ -3981,7 +3993,7 @@ function animate(){
   if(throttle) engineSpool=Math.min(1,engineSpool+dt/H.spool);
   else engineSpool=Math.max(0,engineSpool-dt/(H.spool*.55));
   const spoolReady=engineSpool>=H.boostReq;
-  if(spoolReady&&!wasSpoolReady&&H.spool>=.8){ audioInit(); sfx.dock(); showToast('引擎预热完成 · 加力与转向已就绪'); }
+  if(spoolReady&&!wasSpoolReady&&H.spool>=.8){ audioInit(); sfx.dock(); }
   wasSpoolReady=spoolReady;
   const boostHeld=input.boost||keys.ShiftLeft||keys.ShiftRight;
   const boosting=boostHeld&&spoolReady&&energy>.04&&fuel>1&&dockTimer<=0&&returnTimer<=0&&!navActive;
@@ -4013,21 +4025,21 @@ function animate(){
     shipPos.lerp(DOCK_POS,Math.min(1,dt*4.5));
     shipYaw=angleLerp(shipYaw,Math.PI*.12,Math.min(1,dt*H.turn));
     energy=Math.min(1,energy+dt*1.1);
-    if(mag>.01){ dockTimer=0; docked=false; dockCelebrate=0; showToast('已脱离停机坪'); }
-    else if(dockTimer<=0){ energy=1; sfx.dock(); showToast('停靠完成 · 能量补满，船员已迎接'); }
+    if(mag>.01){ dockTimer=0; docked=false; dockCelebrate=0; }
+    else if(dockTimer<=0){ energy=1; sfx.dock(); }
   }
   if(returnTimer>0){
     returnTimer-=dt;
     shipPos.lerp(RETURN_POS,Math.min(1,dt*2.0));
     tmp.copy(RETURN_POS).sub(shipPos);
     if(tmp.lengthSq()>.04) shipYaw=angleLerp(shipYaw,Math.atan2(-tmp.x,-tmp.z),Math.min(1,dt*H.turn));
-    if(mag>.01){ returnTimer=0; showToast('已接管手动航行'); }
-    else if(returnTimer<=0){ sfx.dock(); showToast(sectorId==='helios'?'已靠泊星门 Ω-01 航道':'已返回「灯塔」星港航道'); }
+    if(mag>.01){ returnTimer=0; }
+    else if(returnTimer<=0){ sfx.dock(); }
   }
   if(navActive&&navTarget){
     const toNav=tmp.copy(navTarget).sub(shipPos), distNav=toNav.length();
-    if(distNav<6){ navActive=false; navTarget=null; speed=0; sfx.dock(); showToast('已抵达目标空域'); }
-    else if(mag>.01){ navActive=false; navTarget=null; showToast('已接管手动航行'); }
+    if(distNav<6){ navActive=false; navTarget=null; speed=0; sfx.dock(); }
+    else if(mag>.01){ navActive=false; navTarget=null; }
     else{
       const ns=15;
       shipPos.addScaledVector(toNav.normalize(),Math.min(distNav,ns*dt));
@@ -4042,7 +4054,7 @@ function animate(){
     const over=(dh-SOFT_LIMIT)/(HARD_LIMIT-SOFT_LIMIT);
     const pull=(dh-SOFT_LIMIT)*Math.min(1,dt*(.55+Math.min(1,over)*1.9));
     shipPos.x*=1-pull/dh; shipPos.z*=1-pull/dh;
-    if(!edgeWarned){ edgeWarned=true; sfx.warn(); edgeWarnEl.classList.add('show'); showToast('进入深空外围 · 星流减速，可点「返航」'); }
+    if(!edgeWarned){ edgeWarned=true; sfx.warn(); edgeWarnEl.classList.add('show'); }
   } else {
     if(dh<SOFT_LIMIT-8) edgeWarned=false;
     edgeWarnEl.classList.remove('show');
@@ -4205,6 +4217,8 @@ function termLevelName(lv){ return ['','边境民用','星域接入','舰队专�
 function syncTermHud(){
   document.body.classList.add('compact');
   document.body.classList.toggle('radar-pin',!!radarPin);
+  document.body.classList.toggle('status-pin',!!statusPin);
+  document.body.classList.toggle('wallet-pin',!!walletPin);
 }
 function renderTerminal(){
   const lv=termLevel();
@@ -4250,9 +4264,23 @@ function renderTerminal(){
         +(cur?'<small style="color:var(--cyan);margin-top:6px">▸ 当前位置</small>':'')+'</div>';
     });
   }else{
-    html='<h4>终端设置</h4>'
-      +'<div class="tile"><b>地图常态显示</b><small>开启后左下角战术雷达常驻；关闭则只保留精简 HUD。</small>'
+    html='<h4>系统控制</h4>'
+      +'<div class="termGrid">'
+      +'<button class="btn '+(soundOn?'on':'')+'" id="setSound">'+soundBtn.textContent+'</button>'
+      +'<button class="btn '+(perfLow?'':'on')+'" id="setPerf">'+document.getElementById('perfBtn').textContent+'</button>'
+      +'<button class="btn '+(combatActive?'on':'')+'" id="setAlert">'+(combatActive?'脱离交战':'警报 · 接敌')+'</button>'
+      +'<button class="btn" id="setMap">星域航图</button>'
+      +'<button class="btn" id="setSpec">规格与操作说明</button>'
+      +'</div>'
+      +'<p class="termNote">'+(combatActive?'交战中已自动显示船体与火力状态。':'航行界面已收起非必要提示，仅保留操控与必要反馈。')+'</p>'
+      +'<h4>界面精简</h4>'
+      +'<div class="tile"><b>地图常态显示</b><small>左下角战术雷达常驻；默认收起以保持画面沉浸。</small>'
       +'<button class="btn '+(radarPin?'on':'')+'" id="setRadarPin">'+(radarPin?'已开启 · 点击关闭':'已关闭 · 点击开启')+'</button></div>'
+      +'<div class="tile"><b>飞行状态条常显</b><small>底部速度 / 距空间站 / 能量 / 燃料；仅战斗或手动开启时显示。</small>'
+      +'<button class="btn '+(statusPin?'on':'')+'" id="setStatusPin">'+(statusPin?'已开启 · 点击关闭':'已关闭 · 点击开启')+'</button></div>'
+      +'<div class="tile"><b>资产与材料常显</b><small>右上角 CR 与材料；默认收进总览页。</small>'
+      +'<button class="btn '+(walletPin?'on':'')+'" id="setWalletPin">'+(walletPin?'已开启 · 点击关闭':'已关闭 · 点击开启')+'</button></div>'
+      +'<h4>终端权限</h4>'
       +'<div class="tile '+(lv>=2?'on':'off')+'"><b>终端升级 · T-02 星域接入</b><small>'
       +(lv>=2?'已解锁星图网络与跨星域航线。':'点亮 2 个星域后自动解锁星图页。')+'</small></div>'
       +'<div class="tile '+(lv>=3?'on':'off')+'"><b>终端升级 · T-03 舰队专线</b><small>'
@@ -4267,12 +4295,20 @@ function renderTerminal(){
   termBody.querySelectorAll('[data-warp]').forEach(b=>b.addEventListener('click',()=>{
     closeTerminal(); startWarp(b.dataset.warp);
   }));
-  const rb=document.getElementById('setRadarPin');
-  if(rb) rb.addEventListener('click',()=>{ radarPin=!radarPin; saveProgress(); syncTermHud(); sfx.click(); renderTerminal(); });
+  const setClick=(id,fn)=>{ const el=document.getElementById(id); if(el) el.addEventListener('click',()=>{ sfx.click(); fn(); }); };
+  setClick('setSound',()=>{ soundBtn.click(); renderTerminal(); });
+  setClick('setPerf',()=>{ document.getElementById('perfBtn').click(); renderTerminal(); });
+  setClick('setAlert',()=>{ closeTerminal(); alertBtn.click(); });
+  setClick('setMap',()=>{ closeTerminal(); openMap(); });
+  setClick('setSpec',()=>{ closeTerminal(); sheet.classList.add('show'); });
+  setClick('setRadarPin',()=>{ radarPin=!radarPin; saveProgress(); syncTermHud(); renderTerminal(); });
+  setClick('setStatusPin',()=>{ statusPin=!statusPin; saveProgress(); syncTermHud(); renderTerminal(); });
+  setClick('setWalletPin',()=>{ walletPin=!walletPin; saveProgress(); syncTermHud(); renderTerminal(); });
 }
 function openTerminal(){
-  if(combatActive){ showToast('警报态 · 请先脱离接触'); return; }
-  audioInit(); sfx.click(); renderTerminal(); termEl.classList.add('show');
+  audioInit(); sfx.click();
+  if(combatActive) termTab='set';
+  renderTerminal(); termEl.classList.add('show');
 }
 function closeTerminal(){ termEl.classList.remove('show'); }
 document.getElementById('termBtn').addEventListener('pointerdown',e=>{ e.stopPropagation(); openTerminal(); });
