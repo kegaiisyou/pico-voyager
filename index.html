@@ -92,103 +92,30 @@
          border-radius:50%; border:var(--bw) solid var(--line); background:var(--cyan);
          box-shadow:2px 2px 0 var(--shadow); pointer-events:none; }
   #stick .lbl{ position:absolute; bottom:-17px; width:100%; text-align:center; font-size:var(--fs1); color:var(--ink); letter-spacing:2px; }
-  /* 推进控制台：上下拨动档把 + 半圆速度仪表盘，rAF 弹簧插值保持顺滑 */
-  #throttle{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s1));
-             bottom:calc(var(--safe-b) + 64px); width:250px; pointer-events:auto;
-             border:var(--bw) solid var(--line); background:var(--panel);
-             box-shadow:var(--sh), inset 0 2px 0 rgba(255,255,255,.10); padding:var(--s1) var(--s1) 4px; }
-  #throttle::before,#throttle::after{ content:''; position:absolute; width:4px; height:4px;
-                                      background:var(--dim); border:1px solid var(--line); pointer-events:none; }
-  #throttle::before{ left:3px; top:3px; } #throttle::after{ right:3px; top:3px; }
-  #throttle .thHead{ display:flex; align-items:baseline; justify-content:space-between; gap:var(--s1);
-                     font-size:var(--fs1); color:var(--muted); letter-spacing:.3px; margin:0 2px 3px; }
-  #throttle .thHead .thTitle{ font-weight:800; }
-  #throttle .thHead b{ color:var(--cyan); font-size:var(--fs2); font-variant-numeric:tabular-nums; }
-  #throttle .thHead .thSpd{ color:var(--gold); font-variant-numeric:tabular-nums; font-weight:800; }
-  #throttle .thMain{ display:flex; align-items:stretch; gap:var(--s1); }
-  #throttle .thInstrument{ position:relative; flex:0 0 56px; height:92px;
-                           background:#0d112c; border:2px solid var(--line);
-                           touch-action:none; cursor:ns-resize; overflow:hidden; }
-  #throttle .thDial{ display:block; width:52px; height:28px; margin:0 auto; }
-  #throttle .thDial .dialBg{ fill:none; stroke:#2a3a72; stroke-width:4; }
-  #throttle .thDial .dialArc{ fill:none; stroke:var(--cyan); stroke-width:4;
-                              stroke-dasharray:81.7; stroke-dashoffset:81.7; }
-  #throttle .thDial .needle{ stroke:var(--gold); stroke-width:2.5; }
-  #throttle .thSlot{ position:relative; height:58px; margin:2px 6px 0; }
-  #throttle .thSlot::before{ content:''; position:absolute; left:50%; top:2px; bottom:2px; width:6px;
-                             margin-left:-3px; background:#07091A; border:2px solid #3a4987; }
-  #throttle .thTick{ position:absolute; left:2px; right:2px; height:2px; background:#3a4987; }
-  #throttle .thLever{ position:absolute; left:50%; top:0; width:32px; height:14px; margin-left:-16px;
-                      will-change:transform; pointer-events:none; }
-  #throttle .thLever .thKnob{ position:absolute; inset:0; background:var(--ink); border:2px solid var(--line);
-                              box-shadow:inset 0 -4px 0 rgba(11,12,28,.35), 2px 2px 0 var(--shadow); }
-  #throttle .thLever .thKnob::after{ content:''; position:absolute; left:4px; right:4px; top:3px; height:3px;
-                                     background:var(--cyan); }
-  #throttle .gears{ flex:1; display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(2,1fr); gap:2px; }
-  #throttle .gear{ position:relative; appearance:none; border:2px solid var(--line); background:var(--panel2);
-                   color:var(--muted); font:inherit; font-size:var(--fs2); font-weight:800;
-                   min-width:44px; min-height:44px; padding:0; cursor:pointer; touch-action:none;
-                   box-shadow:inset 0 -3px 0 rgba(11,12,28,.45); }
-  #throttle .gear::after{ content:''; position:absolute; left:6px; right:6px; bottom:5px; height:2px;
-                          background:rgba(255,246,232,.25); }
-  #throttle .gear[data-gear="6"],#throttle .gear[data-gear="7"]{ color:var(--gold); }
-  #throttle .gear.on{ background:var(--orange); color:#1a0e08; box-shadow:inset 0 -4px 0 rgba(0,0,0,.22); }
-  #throttle .gear.on::after{ background:rgba(26,14,8,.55); }
-  #throttle .gear[data-gear="1"].on,#throttle .gear[data-gear="2"].on,#throttle .gear[data-gear="3"].on{ background:var(--cyan); }
-  #throttle .gear[data-gear="6"].on,#throttle .gear[data-gear="7"].on{ background:var(--gold); }
-  #throttle .wTrack{ height:4px; background:#0d112c; border:1px solid var(--line); margin:4px 2px 0; }
-  #throttle .wTrack i{ display:block; height:100%; width:0%; background:var(--cyan); }
-  #throttle.warm{ border-color:var(--gold); }
-  #throttle.warm .thHead b{ color:var(--gold); }
-  #throttle.warp{ border-color:var(--gold); box-shadow:var(--sh), 0 0 0 2px var(--gold), inset 0 2px 0 rgba(255,255,255,.14); }
-  #throttle.warp .thHead b{ color:var(--gold); }
-  #throttle.warp .thLever .thKnob::after{ background:var(--gold); }
-  #throttle.warp .thDial .dialArc{ stroke:var(--gold); }
-  /* === 档把外观皮肤：共用 DOM 与 8 档弹簧逻辑，仅切换视觉令牌 === */
-  #throttle[data-skin="cockpit"]{ background:#12183A;
-    box-shadow:var(--sh), inset 0 0 0 2px #3a4a86, inset 0 2px 0 rgba(255,212,94,.18); }
-  #throttle[data-skin="cockpit"]::before,#throttle[data-skin="cockpit"]::after{ background:var(--gold); }
-  #throttle[data-skin="cockpit"] .thInstrument{ background:#0a0f2a; border-color:#8a6a2c; }
-  #throttle[data-skin="cockpit"] .thDial .dialArc{ stroke:var(--gold); }
-  #throttle[data-skin="cockpit"] .thSlot::before{ border-color:#a37a2c; width:8px; margin-left:-4px; }
-  #throttle[data-skin="cockpit"] .thTick{ background:#8a6a2c; }
-  #throttle[data-skin="cockpit"] .thLever{ width:36px; height:18px; margin-left:-18px; }
-  #throttle[data-skin="cockpit"] .thLever .thKnob{ background:var(--gold);
-    box-shadow:inset 0 -5px 0 rgba(26,14,8,.35), inset 0 3px 0 rgba(255,246,232,.65), 2px 2px 0 var(--shadow); }
-  #throttle[data-skin="cockpit"] .thLever .thKnob::after{ left:50%; right:auto; width:4px; height:4px; top:6px;
-    margin-left:-2px; background:var(--line); box-shadow:9px 0 0 var(--line); }
-  #throttle[data-skin="cockpit"] .gear{ background:#0e1436; color:var(--ink);
-    box-shadow:inset 0 0 0 2px #394886, inset 0 -3px 0 rgba(7,9,26,.7); }
-  #throttle[data-skin="cockpit"] .gear::after{ display:none; }
-  #throttle[data-skin="cockpit"] .gear.on{ background:#3a2b10; color:var(--gold);
-    box-shadow:inset 0 0 0 2px var(--gold), inset 0 -3px 0 rgba(7,9,26,.6); }
-  #throttle[data-skin="cockpit"] .gear[data-gear="1"].on,
-  #throttle[data-skin="cockpit"] .gear[data-gear="2"].on,
-  #throttle[data-skin="cockpit"] .gear[data-gear="3"].on{ background:#0d3150; color:var(--cyan);
-    box-shadow:inset 0 0 0 2px var(--cyan), inset 0 -3px 0 rgba(7,9,26,.6); }
-  #throttle[data-skin="cockpit"] .wTrack{ background:#0a0f2a; }
-  #throttle[data-skin="cockpit"] .wTrack i{ background:var(--gold); }
-  #throttle[data-skin="warp"]{ background:#141c4a;
-    box-shadow:var(--sh), inset 0 2px 0 rgba(60,230,245,.22); }
-  #throttle[data-skin="warp"] .thInstrument{ background:#0d1638; border-color:#3a68a8; }
-  #throttle[data-skin="warp"] .thDial .dialBg{ stroke:#2a4f8f; }
-  #throttle[data-skin="warp"] .thDial .dialArc{ stroke:var(--mint); }
-  #throttle[data-skin="warp"] .thDial .needle{ stroke:var(--cyan); }
-  #throttle[data-skin="warp"] .thSlot::before{ border:0; width:10px; margin-left:-5px;
-    background:linear-gradient(180deg,rgba(255,212,94,.55),rgba(60,230,245,.35) 55%,#0a0f2a); }
-  #throttle[data-skin="warp"] .thTick{ background:rgba(124,240,208,.45); }
-  #throttle[data-skin="warp"] .thLever{ width:34px; height:12px; margin-left:-17px; }
-  #throttle[data-skin="warp"] .thLever .thKnob{ background:var(--cyan);
-    box-shadow:0 0 0 2px rgba(60,230,245,.35), inset 0 -3px 0 rgba(11,12,28,.3); }
-  #throttle[data-skin="warp"] .thLever .thKnob::after{ inset:3px 8px; height:auto; background:var(--ink); }
-  #throttle[data-skin="warp"] .gear{ border-color:#2e3c7a; background:#18225a; color:var(--muted); box-shadow:none; }
-  #throttle[data-skin="warp"] .gear::after{ display:none; }
-  #throttle[data-skin="warp"] .gear.on{ border-color:var(--cyan); background:var(--cyan); color:var(--line);
-    box-shadow:inset 0 -3px 0 rgba(11,12,28,.25); }
-  #throttle[data-skin="warp"] .gear[data-gear="6"].on,
-  #throttle[data-skin="warp"] .gear[data-gear="7"].on{ border-color:var(--gold); background:var(--gold); }
-  #throttle[data-skin="warp"] .wTrack{ border-color:#3a68a8; }
-  #throttle[data-skin="warp"] .wTrack i{ background:var(--mint); }
+  /* 迷你无级推力杆：上推加速 / 下拉减速，无仪表盘与档位格 */
+  #throttle{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s3));
+             bottom:calc(var(--safe-b) + 72px); width:44px; height:124px;
+             pointer-events:auto; touch-action:none; cursor:ns-resize; }
+  #throttle .thRail{ position:absolute; left:50%; top:14px; bottom:14px; width:16px;
+                     margin-left:-8px; background:#0d112c; border:var(--bw) solid var(--line);
+                     box-shadow:var(--sh); overflow:hidden; }
+  #throttle .thRail i{ position:absolute; left:0; right:0; bottom:0; height:0%;
+                       background:linear-gradient(180deg,var(--gold),var(--cyan)); }
+  #throttle .thLever{ position:absolute; left:50%; top:14px; width:38px; height:20px;
+                      margin-left:-19px; will-change:transform; pointer-events:none; }
+  #throttle .thLever .thKnob{ position:absolute; inset:0; background:var(--ink);
+                              border:var(--bw) solid var(--line); box-shadow:2px 2px 0 var(--shadow);
+                              display:flex; align-items:center; justify-content:center; }
+  #throttle .thLever .thKnob::after{ content:''; width:16px; height:3px; background:var(--cyan); }
+  #throttle .thArrow{ position:absolute; left:50%; width:0; height:0;
+                      border-left:5px solid transparent; border-right:5px solid transparent;
+                      transform:translateX(-50%); pointer-events:none; }
+  #throttle .thArrow.up{ top:1px; border-bottom:6px solid var(--dim); }
+  #throttle .thArrow.down{ bottom:1px; border-top:6px solid var(--dim); }
+  #throttle.warm .thLever .thKnob::after{ background:var(--orange); }
+  #throttle.warp .thLever .thKnob{ background:var(--gold); }
+  #throttle.warp .thLever .thKnob::after{ background:var(--line); }
+  #throttle.warp .thArrow.up{ border-bottom-color:var(--gold); }
   /* 右侧动作按钮纵向错档：224 / 280 / 336 / 392，绝不互相压盖 */
   #skillBtn,#dock,#returnBtn,#mothershipBtn,#warpJump{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s3));
          width:88px; min-height:48px; padding:var(--s2) var(--s1);
@@ -198,7 +125,8 @@
   #skillBtn{ bottom:calc(var(--safe-b) + 224px); }
   #dock,#returnBtn{ bottom:calc(var(--safe-b) + 280px); }
   #mothershipBtn{ bottom:calc(var(--safe-b) + 336px); background:var(--gold); }
-  #warpJump{ bottom:calc(var(--safe-b) + 392px); background:var(--cyan); }
+  #warpJump{ right:calc(var(--safe-r) + 62px); bottom:calc(var(--safe-b) + 72px);
+             width:64px; min-height:44px; padding:2px; background:var(--cyan); }
   #returnBtn{ background:var(--orange); color:#1a0e08; }
   #skillBtn.cd{ background:var(--panel); color:var(--muted); }
   #dock.show,#returnBtn.show,#skillBtn.show,#mothershipBtn.show,#warpJump.show{ display:block; }
@@ -355,7 +283,7 @@
   #terminal.show{ display:flex; }
   @keyframes termIn{ from{ opacity:0; transform:translateY(20px) scale(.90); } to{ opacity:1; transform:none; } }
   @keyframes termPageIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
-  #terminal .card{ position:relative; width:min(76vw,296px); height:min(62dvh,520px);
+  #terminal .card{ position:relative; width:min(76vw,296px); height:min(68dvh,570px);
                    padding:15px 6px 10px; display:flex; flex-direction:column;
                    background:linear-gradient(155deg,#2b366e,#0d1129 62%);
                    border:4px solid #060814; border-radius:24px;
@@ -432,6 +360,25 @@
                         box-shadow:2px 2px 0 var(--shadow); transition:none; }
   #terminal .tabs .btn.on{ background:var(--cyan); color:var(--line); }
   #terminal .dlg-foot{ display:none; }
+  /* 设置页：原生列表式开关组，收拢碎卡片 */
+  #terminalBody .setGroup{ border:2px solid var(--line); background:var(--panel2);
+                           box-shadow:2px 2px 0 var(--shadow); margin-bottom:var(--s2); }
+  #terminalBody .setRow{ display:flex; align-items:center; gap:var(--s2); min-height:44px;
+                         padding:0 var(--s3); border-bottom:2px solid var(--line); cursor:pointer; }
+  #terminalBody .setRow:last-child{ border-bottom:0; }
+  #terminalBody .setRow .sTxt{ flex:1; min-width:0; }
+  #terminalBody .setRow .sTxt b{ display:block; font-size:var(--fs2); color:var(--ink); }
+  #terminalBody .setRow .sTxt small{ display:block; font-size:10px; color:var(--muted); line-height:1.3; }
+  #terminalBody .setRow .sw{ flex:0 0 auto; appearance:none; width:48px; min-height:28px; padding:0;
+                             border:2px solid var(--line); background:#0d112c; pointer-events:none;
+                             position:relative; box-shadow:1px 1px 0 var(--shadow); }
+  #terminalBody .setRow .sw::after{ content:''; position:absolute; top:2px; left:2px;
+                                    width:18px; height:20px; background:var(--dim); }
+  #terminalBody .setRow .sw.on{ background:var(--cyan); }
+  #terminalBody .setRow .sw.on::after{ left:auto; right:2px; background:var(--line); }
+  #terminalBody .setRow .btn{ min-height:36px; padding:0 var(--s2); font-size:var(--fs1); margin:0; }
+  #terminalBody .setQuick{ display:flex; gap:var(--s2); margin-bottom:var(--s2); }
+  #terminalBody .setQuick .btn{ flex:1; min-width:0; min-height:44px; padding:0 var(--s1); font-size:var(--fs1); }
 
   #warpFlash{ position:fixed; z-index:30; inset:0; background:var(--ink); opacity:0;
               pointer-events:none; transition:opacity var(--d2) cubic-bezier(.4,0,1,1); }
@@ -549,10 +496,8 @@
   }
   @media (max-width:380px){
     #stick{ left:calc(var(--safe-l) + var(--s2)); width:96px; height:96px; }
-    #throttle{ width:236px; right:calc(var(--safe-r) + var(--s1)); padding:var(--s1) 2px 4px; }
-    #throttle .thInstrument{ flex-basis:40px; }
-    #throttle .thDial{ width:36px; }
-    #throttle .thSlot{ margin:2px 2px 0; }
+    #throttle{ right:calc(var(--safe-r) + var(--s2)); }
+    #warpJump{ right:calc(var(--safe-r) + 56px); }
   }
   @media (min-width:760px){
     .dlg,#starMap .mapCard,#portPanel .card,#hangarPanel .card,#sheet .card{ height:min(88dvh,800px); }
@@ -602,31 +547,11 @@
 <div id="speedlines"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 <button id="radar" title="星图雷达 · 点击地标自动导航" aria-label="星图雷达，点击地标自动导航"><canvas id="radarCv" width="102" height="102"></canvas></button>
 <div id="stick"><div id="knob"></div><div class="lbl">MOVE</div></div>
-<div id="throttle" aria-label="推进档把">
-  <div class="thHead"><span class="thTitle">推进</span><b id="gearTag">0 · 滑行</b><span class="thSpd" id="thSpd">00.0</span></div>
-  <div class="thMain">
-    <div class="thInstrument" id="leverTrack" role="slider" aria-label="上下拨动档把" aria-valuemin="0" aria-valuemax="7" aria-valuenow="0" tabindex="0">
-      <svg class="thDial" viewBox="0 0 64 34" aria-hidden="true">
-        <path class="dialBg" d="M6 30 A26 26 0 0 1 58 30"/>
-        <path class="dialArc" id="dialArc" d="M6 30 A26 26 0 0 1 58 30"/>
-        <g id="dialNeedle" transform="rotate(-90 32 30)"><line class="needle" x1="32" y1="30" x2="32" y2="8"/></g>
-      </svg>
-      <div class="thSlot" id="thSlot">
-        <div class="thLever" id="thLever"><span class="thKnob"></span></div>
-      </div>
-    </div>
-    <div class="gears">
-      <button class="gear on" data-gear="0" aria-label="0 档 滑行">0</button>
-      <button class="gear" data-gear="1" aria-label="1 档 怠速">1</button>
-      <button class="gear" data-gear="2" aria-label="2 档 巡航">2</button>
-      <button class="gear" data-gear="3" aria-label="3 档 推进">3</button>
-      <button class="gear" data-gear="4" aria-label="4 档 加速">4</button>
-      <button class="gear" data-gear="5" aria-label="5 档 超速">5</button>
-      <button class="gear" data-gear="6" aria-label="6 档 加力">6</button>
-      <button class="gear" data-gear="7" aria-label="7 档 曲速临界">7</button>
-    </div>
-  </div>
-  <div class="wTrack" title="曲速蓄能"><i id="warpFill"></i></div>
+<div id="throttle" role="slider" aria-label="推力杆：上推加速，下拉减速" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+  <i class="thArrow up" aria-hidden="true"></i>
+  <div class="thRail"><i id="warpFill"></i></div>
+  <div class="thLever" id="thLever"><span class="thKnob"></span></div>
+  <i class="thArrow down" aria-hidden="true"></i>
 </div>
 <button id="warpJump">曲速<small>跃迁</small></button>
 <button id="termBtn" aria-label="打开船长终端">终端</button>
@@ -684,7 +609,7 @@
       </ul>
       <p>操作 · 调参</p>
       <ul>
-        <li>手机：左下摇杆转向 / 右下 0–7 八档推进杆（点选持续生效，无需长按） / 7 档高速蓄满曲速可跃迁；桌面：WASD + 数字键 0–7 + Shift 临时加力 + 鼠标拖拽</li>
+        <li>手机：左下摇杆转向 / 右下小推力杆上推加速、下拉减速（无级，松手保持） / 推满高速蓄满曲速可跃迁；桌面：WASD + ↑↓ 调推力 + Shift 临时加力 + 鼠标拖拽</li>
         <li>靠近「灯塔」空间站时右下出现 <code>停靠</code>：自动对接停机坪、补满能量，船员加速挥手迎接；飞离星港后右下切换为 <code>返航</code>，一键自动导航回港</li>
         <li>航行区半径 <code>240 / 300</code>（巨物，英雄 <code>150 / 190</code>），覆盖全部天体、据点与双向星门；进入外围后星流柔和减速，推摇杆可随时打断返航。天体均有实体碰撞，赫利俄斯恒星日冕会持续灼烧船体</li>
         <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
@@ -2544,81 +2469,62 @@ stick.addEventListener('pointerdown',e=>{ stickId=e.pointerId; safeCapture(stick
 stick.addEventListener('pointermove',e=>{ if(e.pointerId===stickId) stickMove(e); });
 function stickEnd(e){ if(e.pointerId===stickId){ stickId=null; input.x=input.y=0; knob.style.transform=''; } }
 stick.addEventListener('pointerup',stickEnd); stick.addEventListener('pointercancel',stickEnd);
-// === 上下拨动档把 + 速度仪表盘：弹簧插值驱动，7 档蓄满曲速后可跃迁 ===
+// === 迷你无级推力杆：上推加速 / 下拉减速（松手保持），推满高速蓄满曲速 ===
 const GEAR_NAMES=['滑行','怠速','巡航','推进','加速','超速','加力','曲速临界'];
 const GEAR_SPD=[0,3.2,6.0,9.5,13.5,18.0,23.0,29.0];
 const GEAR_MAX=GEAR_NAMES.length-1;
-const LEVER_TRAVEL=44;
-let gear=0, warpCharge=0, warpReadyTimer=0, lastGearUI='', lastSpdTxt='';
-let leverPos=0, leverVel=0, needleVal=0, leverDrag=false, throttleSkin='instrument';
+const LEVER_TRAVEL=76, LEVER_MID=10;
+let thrust=0, gear=0, warpCharge=0, warpReadyTimer=0, lastGearUI='';
+let leverPos=0, leverVel=0, leverDrag=false;
 const throttleEl=document.getElementById('throttle'), boostBtn=throttleEl;
-function applyThrottleSkin(s){
-  throttleSkin=['instrument','cockpit','warp'].includes(s)?s:'instrument';
-  throttleEl.dataset.skin=throttleSkin;
-}
-applyThrottleSkin('instrument');
-const gearBtns=[...throttleEl.querySelectorAll('.gear')];
-const gearTagEl=document.getElementById('gearTag'), warpFillEl=document.getElementById('warpFill');
-const thSpdEl=document.getElementById('thSpd'), warpJumpBtn=document.getElementById('warpJump');
-const leverTrackEl=document.getElementById('leverTrack'), thSlotEl=document.getElementById('thSlot');
-const thLeverEl=document.getElementById('thLever'), dialArcEl=document.getElementById('dialArc');
-const dialNeedleEl=document.getElementById('dialNeedle');
-for(let i=0;i<=GEAR_MAX;i++){
-  const tk=document.createElement('i'); tk.className='thTick';
-  tk.style.top=(LEVER_TRAVEL-(i/GEAR_MAX)*LEVER_TRAVEL+6)+'px';
-  thSlotEl.insertBefore(tk,thLeverEl);
-}
-function setGear(g){
-  g=Math.max(0,Math.min(GEAR_MAX,g|0));
-  if(g===gear) return;
-  gear=g; audioInit(); if(g>0) sfx.boost(); else sfx.click();
+function applyThrottleSkin(){ /* 统一极简推杆；保留兼容入口 */ }
+const warpFillEl=document.getElementById('warpFill');
+const warpJumpBtn=document.getElementById('warpJump');
+const thLeverEl=document.getElementById('thLever');
+function setThrust(v,withSfx=true){
+  const nv=Math.max(0,Math.min(1,+v||0));
+  if(Math.abs(nv-thrust)<.002) return;
+  thrust=nv; gear=Math.round(thrust*GEAR_MAX);
+  if(withSfx){ audioInit(); if(thrust>.02) sfx.boost(); else sfx.click(); }
   syncGearUI();
 }
+function setGear(g){ setThrust(Math.max(0,Math.min(GEAR_MAX,g|0))/GEAR_MAX); }
 function leverFromPointer(e){
-  const r=thSlotEl.getBoundingClientRect();
-  const v=1-(e.clientY-r.top-7)/LEVER_TRAVEL;
-  setGear(Math.round(Math.max(0,Math.min(1,v))*GEAR_MAX));
+  const r=throttleEl.getBoundingClientRect();
+  setThrust(1-(e.clientY-r.top-LEVER_MID-14)/LEVER_TRAVEL);
 }
-leverTrackEl.addEventListener('pointerdown',e=>{
-  e.stopPropagation(); leverDrag=true; safeCapture(leverTrackEl,e.pointerId);
+throttleEl.addEventListener('pointerdown',e=>{
+  e.stopPropagation(); leverDrag=true; safeCapture(throttleEl,e.pointerId);
   leverFromPointer(e);
 });
-leverTrackEl.addEventListener('pointermove',e=>{ if(leverDrag) leverFromPointer(e); });
-leverTrackEl.addEventListener('pointerup',()=>{ leverDrag=false; });
-leverTrackEl.addEventListener('pointercancel',()=>{ leverDrag=false; });
-leverTrackEl.addEventListener('wheel',e=>{
-  e.preventDefault(); e.stopPropagation(); setGear(gear+(e.deltaY<0?1:-1));
+throttleEl.addEventListener('pointermove',e=>{ if(leverDrag) leverFromPointer(e); });
+throttleEl.addEventListener('pointerup',()=>{ leverDrag=false; });
+throttleEl.addEventListener('pointercancel',()=>{ leverDrag=false; });
+throttleEl.addEventListener('wheel',e=>{
+  e.preventDefault(); e.stopPropagation(); setThrust(thrust+(e.deltaY<0?.08:-.08));
 },{passive:false});
-gearBtns.forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); setGear(+b.dataset.gear); }));
 warpJumpBtn.addEventListener('click',e=>{
   e.stopPropagation(); if(warpCharge<1||warping||combatActive) return;
   warpCharge=0; warpReadyTimer=0; syncGearUI(); startWarp(sectorId==='lighthouse'?'helios':'lighthouse');
 });
 function syncGearUI(){
   const ready=warpCharge>=1&&!warping&&!combatActive&&dockTimer<=0&&returnTimer<=0;
-  const key=gear+'|'+Math.round(warpCharge*20)+'|'+(ready?1:0);
+  const key=Math.round(thrust*100)+'|'+Math.round(warpCharge*20)+'|'+(ready?1:0);
   if(key!==lastGearUI){
     lastGearUI=key;
-    gearBtns.forEach(b=>b.classList.toggle('on',+b.dataset.gear===gear));
-    gearTagEl.textContent=gear+' · '+GEAR_NAMES[gear];
-    leverTrackEl.setAttribute('aria-valuenow',String(gear));
-    throttleEl.classList.toggle('warp',gear>=7);
-    warpFillEl.style.width=Math.round(warpCharge*100)+'%';
+    throttleEl.setAttribute('aria-valuenow',String(Math.round(thrust*100)));
+    throttleEl.classList.toggle('warm',thrust>=.85&&thrust<.96);
+    throttleEl.classList.toggle('warp',thrust>=.96||warpCharge>.05);
     warpJumpBtn.classList.toggle('show',ready);
   }
-  const txt=(speed>=10?speed.toFixed(1):('0'+speed.toFixed(1))).padStart(4,'0');
-  if(txt!==lastSpdTxt){ lastSpdTxt=txt; thSpdEl.textContent=txt; }
 }
 function tickGearAnim(dt){
   const step=Math.min(.05,Math.max(.001,dt));
-  const acc=(gear-leverPos)*210-leverVel*26;
+  const acc=(thrust-leverPos)*260-leverVel*30;
   leverVel+=acc*step; leverPos+=leverVel*step;
-  thLeverEl.style.transform='translate3d(0,'+(LEVER_TRAVEL-(leverPos/GEAR_MAX)*LEVER_TRAVEL).toFixed(2)+'px,0)';
-  const maxDial=GEAR_SPD[GEAR_MAX]*shipStats().speedMul;
-  const target=Math.max(0,Math.min(1,speed/maxDial));
-  needleVal+=(target-needleVal)*Math.min(1,step*8);
-  dialNeedleEl.setAttribute('transform','rotate('+(-90+needleVal*180).toFixed(1)+' 32 30)');
-  dialArcEl.style.strokeDashoffset=(81.7*(1-needleVal)).toFixed(1);
+  const p=Math.max(0,Math.min(1,leverPos));
+  thLeverEl.style.transform='translate3d(0,'+(LEVER_TRAVEL*(1-p)).toFixed(2)+'px,0)';
+  warpFillEl.style.height=Math.round(p*100)+'%';
 }
 addEventListener('keydown',e=>{
   if(/^Digit[0-7]$/.test(e.code)) setGear(+e.code.slice(5));
@@ -2903,7 +2809,7 @@ function applySector(id, silent=false){
   for(const t of trail) t.life=0; // 跃迁后清掉旧星域尾焰
   navActive=false; navTarget=null; dockTimer=0; returnTimer=0; safeTimer=0;
   docked=false; dockCelebrate=0; edgeWarned=false;
-  edgeWarnEl.classList.remove('show'); gear=0; warpCharge=0; warpReadyTimer=0; syncGearUI();
+  edgeWarnEl.classList.remove('show'); thrust=0; gear=0; warpCharge=0; warpReadyTimer=0; syncGearUI();
   input.x=input.y=input.boost=0; knob.style.transform='';
   const c=cfg.cam(); camYaw=c.yaw; camPitch=c.pitch; camDist=c.dist;
   document.getElementById('dstLabel').textContent='距星门';
@@ -3129,7 +3035,6 @@ try{
     fuel=Math.max(0,Math.min(100,sv.fuel??100)); tradePermit=sv.tradePermit?1:0;
     gateDebt=Math.max(0,sv.gateDebt|0); radarPin=!!sv.radarPin;
     statusPin=!!sv.statusPin; walletPin=!!sv.walletPin;
-    applyThrottleSkin(sv.throttleSkin);
     if(Array.isArray(sv.visited)&&sv.visited.length) visited=sv.visited.filter(x=>SECTORS[x]);
     if(sv.rep) for(const k of ['federation','guild','front']) rep[k]=Math.max(0,sv.rep[k]|0);
     if(sv.stats) for(const k of ['warps','kills','earned','dist']) stats[k]=Math.max(0,+sv.stats[k]||0);
@@ -3153,7 +3058,7 @@ try{
 function saveProgress(){
   const cur=activeShip(); if(cur) cur.hp=Math.ceil(hull);
   try{ localStorage.setItem('pico_voyager_save',JSON.stringify({
-    credits,fireLvl,salvoLvl,fuel,tradePermit,gateDebt,visited,radarPin,statusPin,walletPin,throttleSkin,
+    credits,fireLvl,salvoLvl,fuel,tradePermit,gateDebt,visited,radarPin,statusPin,walletPin,
     rep,stats,quests:outpostState.map(o=>o.quest),fleet,activeShipId
   })); }catch(e){}
 }
@@ -4320,9 +4225,9 @@ function animate(){
   if(dockCelebrate>0){ dockCelebrate-=dt; if(dockCelebrate<=0) docked=false; }
   const hst=shipStats(), H=hst.handling;
   const forceBoost=input.boost||keys.ShiftLeft||keys.ShiftRight;
-  const effGear=forceBoost?GEAR_MAX:gear;
-  const boostHeld=effGear>=6;
-  const throttle=mag>.01&&effGear>0;
+  const effThrust=forceBoost?1:thrust;
+  const boostHeld=effThrust>=.85;
+  const throttle=mag>.01&&effThrust>.01;
   if(throttle) engineSpool=Math.min(1,engineSpool+dt/H.spool);
   else engineSpool=Math.max(0,engineSpool-dt/(H.spool*.55));
   const spoolReady=engineSpool>=H.boostReq;
@@ -4333,8 +4238,8 @@ function animate(){
   fwd.set(-Math.sin(camYaw),0,-Math.cos(camYaw));
   right.set(Math.cos(camYaw),0,-Math.sin(camYaw));
   move.set(0,0,0).addScaledVector(fwd,iy*mag).addScaledVector(right,ix*mag);
-  // 平滑目标速度上限，避免换档/加力瞬间速度硬截断产生提速抖动
-  const targetMaxSpd=GEAR_SPD[effGear]*hst.speedMul;
+  // 连续无级推力上限，平滑插值避免提速抖动
+  const targetMaxSpd=effThrust*GEAR_SPD[GEAR_MAX]*hst.speedMul;
   curMaxSpd+=(targetMaxSpd-curMaxSpd)*Math.min(1,dt*(targetMaxSpd>curMaxSpd?3.2:4.5));
   const maxSpd=curMaxSpd;
   const autoPilot=dockTimer>0||returnTimer>0||navActive;
@@ -4356,7 +4261,7 @@ function animate(){
   }
   const warpNeed=18*hst.speedMul, sh=activeShip();
   const nTh=(sh.slots||[]).filter(k=>k==='thruster').length;
-  if(effGear>=GEAR_MAX&&boosting&&speed>warpNeed&&!combatActive){
+  if(effThrust>=.96&&boosting&&speed>warpNeed&&!combatActive){
     warpCharge=Math.min(1,warpCharge+dt*(.30+.10*nTh+.05*SHIP_TYPES[sh.type].tier));
     if(warpCharge>=1) warpReadyTimer=2.2;
   }else{
@@ -4619,10 +4524,10 @@ function renderTerminal(){
       +'<div class="kv"><span>当前速度 / 制动</span><b>'+speed.toFixed(1)+' u/s · '+brakeDist.toFixed(1)+' u</b></div>'
       +'<div class="kv"><span>质量 / 引擎预热</span><b>'+st.handling.mass.toFixed(2)+' t · '+st.handling.spool.toFixed(2)+' s</b></div>'
       +'<h4>推进与曲速</h4>'
-      +'<div class="kv"><span>当前档位</span><b>'+gear+' / '+GEAR_MAX+' · '+GEAR_NAMES[gear]+'</b></div>'
+      +'<div class="kv"><span>推力输出</span><b>'+Math.round(thrust*100)+'% · '+GEAR_NAMES[gear]+'</b></div>'
       +'<div class="kv"><span>曲速蓄能</span><b>'+Math.round(warpCharge*100)+'%</b></div>'
       +termBar(warpCharge*100,'var(--cyan)')
-      +'<p class="termNote">7 档「曲速临界」高速持续航行可蓄满曲速，消耗 '+GATE_FEE+' CR 跃迁至已点亮星域。</p>'
+      +'<p class="termNote">推力杆推满并在高速下持续航行可蓄满曲速，消耗 '+GATE_FEE+' CR 跃迁至已点亮星域。</p>'
       +'<h4>武装与挂载</h4>'
       +'<div class="kv"><span>武器</span><b>'+wpTxt+'</b></div>'
       +'<div class="kv"><span>模块</span><b>'+modTxt+'</b></div>'
@@ -4688,32 +4593,22 @@ function renderTerminal(){
         +(cur?'<small style="color:var(--cyan);margin-top:6px">▸ 当前位置</small>':'')+'</div>';
     });
   }else{
-    html='<h4>系统控制</h4>'
-      +'<div class="termGrid">'
-      +'<button class="btn '+(soundOn?'on':'')+'" id="setSound">'+soundBtn.textContent+'</button>'
-      +'<button class="btn '+(perfLow?'':'on')+'" id="setPerf">'+document.getElementById('perfBtn').textContent+'</button>'
-      +'<button class="btn '+(combatActive?'on':'')+'" id="setAlert">'+(combatActive?'脱离交战':'警报 · 接敌')+'</button>'
-      +'<button class="btn" id="setMap">星域航图</button>'
-      +'<button class="btn" id="setSpec">规格与操作说明</button>'
+    const sw=(id,on,label,desc)=>'<div class="setRow"><span class="sTxt"><b>'+label+'</b><small>'+desc+'</small></span>'
+      +'<button class="sw '+(on?'on':'')+'" id="'+id+'" role="switch" aria-checked="'+(on?'true':'false')+'"></button></div>';
+    html='<h4>系统</h4><div class="setGroup">'
+      +sw('setSound',soundOn,'音效','操作与警报提示音')
+      +sw('setPerf',!perfLow,'画质','高画质含描边与特效')
       +'</div>'
-      +'<p class="termNote">'+(combatActive?'交战中已自动显示船体与火力状态。':'航行界面已收起非必要提示，仅保留操控与必要反馈。')+'</p>'
-      +'<h4>界面精简</h4>'
-      +'<div class="tile"><b>地图常态显示</b><small>左下角战术雷达常驻；默认收起以保持画面沉浸。</small>'
-      +'<button class="btn '+(radarPin?'on':'')+'" id="setRadarPin">'+(radarPin?'已开启 · 点击关闭':'已关闭 · 点击开启')+'</button></div>'
-      +'<div class="tile"><b>飞行状态条常显</b><small>底部速度 / 距空间站 / 能量 / 燃料；仅战斗或手动开启时显示。</small>'
-      +'<button class="btn '+(statusPin?'on':'')+'" id="setStatusPin">'+(statusPin?'已开启 · 点击关闭':'已关闭 · 点击开启')+'</button></div>'
-      +'<div class="tile"><b>资产与材料常显</b><small>右上角 CR 与材料；默认收进总览页。</small>'
-      +'<button class="btn '+(walletPin?'on':'')+'" id="setWalletPin">'+(walletPin?'已开启 · 点击关闭':'已关闭 · 点击开启')+'</button></div>'
-      +'<h4>档把外观</h4>'
-      +'<div class="termGrid">'
-      +[['instrument','仪表台'],['cockpit','战机推杆'],['warp','曲速能量轨']].map(([k,n])=>
-        '<button class="btn '+(throttleSkin===k?'on':'')+'" data-skin-btn="'+k+'">'+n+'</button>').join('')
+      +'<h4>界面精简</h4><div class="setGroup">'
+      +sw('setRadarPin',radarPin,'战术雷达','地图常驻左下角')
+      +sw('setStatusPin',statusPin,'飞行状态条','速度 / 能量 / 燃料')
+      +sw('setWalletPin',walletPin,'资产栏','信用点与材料')
       +'</div>'
-      +'<h4>终端权限</h4>'
-      +'<div class="tile '+(lv>=2?'on':'off')+'"><b>终端升级 · T-02 星域接入</b><small>'
-      +(lv>=2?'已解锁星图网络与跨星域航线。':'点亮 2 个星域后自动解锁星图页。')+'</small></div>'
-      +'<div class="tile '+(lv>=3?'on':'off')+'"><b>终端升级 · T-03 舰队专线</b><small>'
-      +(lv>=3?'高阶权限已接入。':'联邦声望 3 且点亮 2 个星域后解锁。')+'</small></div>';
+      +'<h4>快捷</h4><div class="setQuick">'
+      +'<button class="btn '+(combatActive?'on':'')+'" id="setAlert">'+(combatActive?'脱战':'警报')+'</button>'
+      +'<button class="btn" id="setSpec">操作说明</button>'
+      +'</div>'
+      +'<div class="kv"><span>终端权限</span><b>T-0'+lv+' · '+termLevelName(lv)+'</b></div>';
   }
   termBody.innerHTML=html;
   termBody.style.animation='none'; void termBody.offsetWidth; termBody.style.animation='';
@@ -4728,7 +4623,7 @@ function renderTerminal(){
   termBody.querySelectorAll('[data-warp]').forEach(b=>b.addEventListener('click',()=>{
     closeTerminal(); startWarp(b.dataset.warp);
   }));
-  const setClick=(id,fn)=>{ const el=document.getElementById(id); if(el) el.addEventListener('click',()=>{ sfx.click(); fn(); }); };
+  const setClick=(id,fn)=>{ const el=document.getElementById(id); if(el) (el.closest('.setRow')||el).addEventListener('click',()=>{ sfx.click(); fn(); }); };
   setClick('setSound',()=>{ soundBtn.click(); renderTerminal(); });
   setClick('setPerf',()=>{ document.getElementById('perfBtn').click(); renderTerminal(); });
   setClick('setAlert',()=>{ closeTerminal(); alertBtn.click(); });
@@ -4737,9 +4632,6 @@ function renderTerminal(){
   setClick('setRadarPin',()=>{ radarPin=!radarPin; saveProgress(); syncTermHud(); renderTerminal(); });
   setClick('setStatusPin',()=>{ statusPin=!statusPin; saveProgress(); syncTermHud(); renderTerminal(); });
   setClick('setWalletPin',()=>{ walletPin=!walletPin; saveProgress(); syncTermHud(); renderTerminal(); });
-  termBody.querySelectorAll('[data-skin-btn]').forEach(b=>b.addEventListener('click',()=>{
-    applyThrottleSkin(b.dataset.skinBtn); saveProgress(); renderTerminal();
-  }));
 }
 function openTerminal(){
   audioInit(); sfx.click();
