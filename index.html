@@ -128,7 +128,7 @@
   #throttle .gear{ position:relative; appearance:none; border:2px solid var(--line); background:var(--panel2);
                    color:var(--muted); font:inherit; font-size:var(--fs2); font-weight:800;
                    min-width:44px; min-height:44px; padding:0; cursor:pointer; touch-action:none;
-                   box-shadow:inset 0 -3px 0 rgba(11,12,28,.45); transition:background-color var(--d1) var(--ease); }
+                   box-shadow:inset 0 -3px 0 rgba(11,12,28,.45); }
   #throttle .gear::after{ content:''; position:absolute; left:6px; right:6px; bottom:5px; height:2px;
                           background:rgba(255,246,232,.25); }
   #throttle .gear[data-gear="6"],#throttle .gear[data-gear="7"]{ color:var(--gold); }
@@ -144,6 +144,51 @@
   #throttle.warp .thHead b{ color:var(--gold); }
   #throttle.warp .thLever .thKnob::after{ background:var(--gold); }
   #throttle.warp .thDial .dialArc{ stroke:var(--gold); }
+  /* === 档把外观皮肤：共用 DOM 与 8 档弹簧逻辑，仅切换视觉令牌 === */
+  #throttle[data-skin="cockpit"]{ background:#12183A;
+    box-shadow:var(--sh), inset 0 0 0 2px #3a4a86, inset 0 2px 0 rgba(255,212,94,.18); }
+  #throttle[data-skin="cockpit"]::before,#throttle[data-skin="cockpit"]::after{ background:var(--gold); }
+  #throttle[data-skin="cockpit"] .thInstrument{ background:#0a0f2a; border-color:#8a6a2c; }
+  #throttle[data-skin="cockpit"] .thDial .dialArc{ stroke:var(--gold); }
+  #throttle[data-skin="cockpit"] .thSlot::before{ border-color:#a37a2c; width:8px; margin-left:-4px; }
+  #throttle[data-skin="cockpit"] .thTick{ background:#8a6a2c; }
+  #throttle[data-skin="cockpit"] .thLever{ width:36px; height:18px; margin-left:-18px; }
+  #throttle[data-skin="cockpit"] .thLever .thKnob{ background:var(--gold);
+    box-shadow:inset 0 -5px 0 rgba(26,14,8,.35), inset 0 3px 0 rgba(255,246,232,.65), 2px 2px 0 var(--shadow); }
+  #throttle[data-skin="cockpit"] .thLever .thKnob::after{ left:50%; right:auto; width:4px; height:4px; top:6px;
+    margin-left:-2px; background:var(--line); box-shadow:9px 0 0 var(--line); }
+  #throttle[data-skin="cockpit"] .gear{ background:#0e1436; color:var(--ink);
+    box-shadow:inset 0 0 0 2px #394886, inset 0 -3px 0 rgba(7,9,26,.7); }
+  #throttle[data-skin="cockpit"] .gear::after{ display:none; }
+  #throttle[data-skin="cockpit"] .gear.on{ background:#3a2b10; color:var(--gold);
+    box-shadow:inset 0 0 0 2px var(--gold), inset 0 -3px 0 rgba(7,9,26,.6); }
+  #throttle[data-skin="cockpit"] .gear[data-gear="1"].on,
+  #throttle[data-skin="cockpit"] .gear[data-gear="2"].on,
+  #throttle[data-skin="cockpit"] .gear[data-gear="3"].on{ background:#0d3150; color:var(--cyan);
+    box-shadow:inset 0 0 0 2px var(--cyan), inset 0 -3px 0 rgba(7,9,26,.6); }
+  #throttle[data-skin="cockpit"] .wTrack{ background:#0a0f2a; }
+  #throttle[data-skin="cockpit"] .wTrack i{ background:var(--gold); }
+  #throttle[data-skin="warp"]{ background:#141c4a;
+    box-shadow:var(--sh), inset 0 2px 0 rgba(60,230,245,.22); }
+  #throttle[data-skin="warp"] .thInstrument{ background:#0d1638; border-color:#3a68a8; }
+  #throttle[data-skin="warp"] .thDial .dialBg{ stroke:#2a4f8f; }
+  #throttle[data-skin="warp"] .thDial .dialArc{ stroke:var(--mint); }
+  #throttle[data-skin="warp"] .thDial .needle{ stroke:var(--cyan); }
+  #throttle[data-skin="warp"] .thSlot::before{ border:0; width:10px; margin-left:-5px;
+    background:linear-gradient(180deg,rgba(255,212,94,.55),rgba(60,230,245,.35) 55%,#0a0f2a); }
+  #throttle[data-skin="warp"] .thTick{ background:rgba(124,240,208,.45); }
+  #throttle[data-skin="warp"] .thLever{ width:34px; height:12px; margin-left:-17px; }
+  #throttle[data-skin="warp"] .thLever .thKnob{ background:var(--cyan);
+    box-shadow:0 0 0 2px rgba(60,230,245,.35), inset 0 -3px 0 rgba(11,12,28,.3); }
+  #throttle[data-skin="warp"] .thLever .thKnob::after{ inset:3px 8px; height:auto; background:var(--ink); }
+  #throttle[data-skin="warp"] .gear{ border-color:#2e3c7a; background:#18225a; color:var(--muted); box-shadow:none; }
+  #throttle[data-skin="warp"] .gear::after{ display:none; }
+  #throttle[data-skin="warp"] .gear.on{ border-color:var(--cyan); background:var(--cyan); color:var(--line);
+    box-shadow:inset 0 -3px 0 rgba(11,12,28,.25); }
+  #throttle[data-skin="warp"] .gear[data-gear="6"].on,
+  #throttle[data-skin="warp"] .gear[data-gear="7"].on{ border-color:var(--gold); background:var(--gold); }
+  #throttle[data-skin="warp"] .wTrack{ border-color:#3a68a8; }
+  #throttle[data-skin="warp"] .wTrack i{ background:var(--mint); }
   /* 右侧动作按钮纵向错档：224 / 280 / 336 / 392，绝不互相压盖 */
   #skillBtn,#dock,#returnBtn,#mothershipBtn,#warpJump{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s3));
          width:88px; min-height:48px; padding:var(--s2) var(--s1);
@@ -501,6 +546,13 @@
     #brand .s{ font-size:var(--fs1); }
     #caption{ top:calc(var(--safe-t) + 186px); max-width:196px; }
     #toast{ top:calc(var(--safe-t) + 250px); }
+  }
+  @media (max-width:380px){
+    #stick{ left:calc(var(--safe-l) + var(--s2)); width:96px; height:96px; }
+    #throttle{ width:236px; right:calc(var(--safe-r) + var(--s1)); padding:var(--s1) 2px 4px; }
+    #throttle .thInstrument{ flex-basis:40px; }
+    #throttle .thDial{ width:36px; }
+    #throttle .thSlot{ margin:2px 2px 0; }
   }
   @media (min-width:760px){
     .dlg,#starMap .mapCard,#portPanel .card,#hangarPanel .card,#sheet .card{ height:min(88dvh,800px); }
@@ -2480,6 +2532,7 @@ sheet.addEventListener('click',e=>{ if(e.target===sheet) sheet.classList.remove(
 
 const stick=document.getElementById('stick'), knob=document.getElementById('knob');
 let stickId=null;
+function safeCapture(el,id){ try{ el.setPointerCapture(id); }catch(e){} }
 function stickMove(e){
   const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
   let dx=(e.clientX-cx)/(r.width*.38),dy=(e.clientY-cy)/(r.height*.38);
@@ -2487,7 +2540,7 @@ function stickMove(e){
   input.x=dx; input.y=-dy;
   knob.style.transform=`translate(${dx*r.width*.32}px, ${dy*r.height*.32}px)`;
 }
-stick.addEventListener('pointerdown',e=>{ stickId=e.pointerId; stick.setPointerCapture(e.pointerId); stickMove(e); });
+stick.addEventListener('pointerdown',e=>{ stickId=e.pointerId; safeCapture(stick,e.pointerId); stickMove(e); });
 stick.addEventListener('pointermove',e=>{ if(e.pointerId===stickId) stickMove(e); });
 function stickEnd(e){ if(e.pointerId===stickId){ stickId=null; input.x=input.y=0; knob.style.transform=''; } }
 stick.addEventListener('pointerup',stickEnd); stick.addEventListener('pointercancel',stickEnd);
@@ -2497,8 +2550,13 @@ const GEAR_SPD=[0,3.2,6.0,9.5,13.5,18.0,23.0,29.0];
 const GEAR_MAX=GEAR_NAMES.length-1;
 const LEVER_TRAVEL=44;
 let gear=0, warpCharge=0, warpReadyTimer=0, lastGearUI='', lastSpdTxt='';
-let leverPos=0, leverVel=0, needleVal=0, leverDrag=false;
+let leverPos=0, leverVel=0, needleVal=0, leverDrag=false, throttleSkin='instrument';
 const throttleEl=document.getElementById('throttle'), boostBtn=throttleEl;
+function applyThrottleSkin(s){
+  throttleSkin=['instrument','cockpit','warp'].includes(s)?s:'instrument';
+  throttleEl.dataset.skin=throttleSkin;
+}
+applyThrottleSkin('instrument');
 const gearBtns=[...throttleEl.querySelectorAll('.gear')];
 const gearTagEl=document.getElementById('gearTag'), warpFillEl=document.getElementById('warpFill');
 const thSpdEl=document.getElementById('thSpd'), warpJumpBtn=document.getElementById('warpJump');
@@ -2522,7 +2580,7 @@ function leverFromPointer(e){
   setGear(Math.round(Math.max(0,Math.min(1,v))*GEAR_MAX));
 }
 leverTrackEl.addEventListener('pointerdown',e=>{
-  e.stopPropagation(); leverDrag=true; leverTrackEl.setPointerCapture(e.pointerId);
+  e.stopPropagation(); leverDrag=true; safeCapture(leverTrackEl,e.pointerId);
   leverFromPointer(e);
 });
 leverTrackEl.addEventListener('pointermove',e=>{ if(leverDrag) leverFromPointer(e); });
@@ -2628,7 +2686,14 @@ soundBtn.addEventListener('click',()=>{
 });
 addEventListener('pointerdown',audioInit,{passive:true});
 addEventListener('keydown',audioInit,{passive:true});
+function resetInputs(){
+  for(const k in keys) keys[k]=false;
+  input.x=input.y=0; stickId=null; leverDrag=false; dragId=null;
+  knob.style.transform='';
+}
+addEventListener('blur',resetInputs);
 document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) resetInputs();
   if(!audioCtx) return;
   if(document.hidden) audioCtx.suspend(); else if(soundOn) audioCtx.resume();
 });
@@ -3064,6 +3129,7 @@ try{
     fuel=Math.max(0,Math.min(100,sv.fuel??100)); tradePermit=sv.tradePermit?1:0;
     gateDebt=Math.max(0,sv.gateDebt|0); radarPin=!!sv.radarPin;
     statusPin=!!sv.statusPin; walletPin=!!sv.walletPin;
+    applyThrottleSkin(sv.throttleSkin);
     if(Array.isArray(sv.visited)&&sv.visited.length) visited=sv.visited.filter(x=>SECTORS[x]);
     if(sv.rep) for(const k of ['federation','guild','front']) rep[k]=Math.max(0,sv.rep[k]|0);
     if(sv.stats) for(const k of ['warps','kills','earned','dist']) stats[k]=Math.max(0,+sv.stats[k]||0);
@@ -3087,7 +3153,7 @@ try{
 function saveProgress(){
   const cur=activeShip(); if(cur) cur.hp=Math.ceil(hull);
   try{ localStorage.setItem('pico_voyager_save',JSON.stringify({
-    credits,fireLvl,salvoLvl,fuel,tradePermit,gateDebt,visited,radarPin,statusPin,walletPin,
+    credits,fireLvl,salvoLvl,fuel,tradePermit,gateDebt,visited,radarPin,statusPin,walletPin,throttleSkin,
     rep,stats,quests:outpostState.map(o=>o.quest),fleet,activeShipId
   })); }catch(e){}
 }
@@ -3133,9 +3199,12 @@ function showLootFeed(m){
   lootFeedEl.classList.add('show');
   clearTimeout(lootFeedTimer); lootFeedTimer=setTimeout(()=>lootFeedEl.classList.remove('show'),1400);
 }
+let lastDebtSave=0;
 function syncHUD(){
   if(gateDebt>0&&credits>0){
-    const pay=Math.min(gateDebt,credits); gateDebt-=pay; credits-=pay; saveProgress();
+    const pay=Math.min(gateDebt,credits); gateDebt-=pay; credits-=pay;
+    const now=performance.now();
+    if(gateDebt<=0||now-lastDebtSave>2000){ lastDebtSave=now; saveProgress(); }
   }
   const hp=Math.ceil(hull), pct=Math.max(0,Math.round(hull/maxHull*100));
   const aliveN=enemies.filter(e=>e.alive).length;
@@ -4635,6 +4704,11 @@ function renderTerminal(){
       +'<button class="btn '+(statusPin?'on':'')+'" id="setStatusPin">'+(statusPin?'已开启 · 点击关闭':'已关闭 · 点击开启')+'</button></div>'
       +'<div class="tile"><b>资产与材料常显</b><small>右上角 CR 与材料；默认收进总览页。</small>'
       +'<button class="btn '+(walletPin?'on':'')+'" id="setWalletPin">'+(walletPin?'已开启 · 点击关闭':'已关闭 · 点击开启')+'</button></div>'
+      +'<h4>档把外观</h4>'
+      +'<div class="termGrid">'
+      +[['instrument','仪表台'],['cockpit','战机推杆'],['warp','曲速能量轨']].map(([k,n])=>
+        '<button class="btn '+(throttleSkin===k?'on':'')+'" data-skin-btn="'+k+'">'+n+'</button>').join('')
+      +'</div>'
       +'<h4>终端权限</h4>'
       +'<div class="tile '+(lv>=2?'on':'off')+'"><b>终端升级 · T-02 星域接入</b><small>'
       +(lv>=2?'已解锁星图网络与跨星域航线。':'点亮 2 个星域后自动解锁星图页。')+'</small></div>'
@@ -4663,6 +4737,9 @@ function renderTerminal(){
   setClick('setRadarPin',()=>{ radarPin=!radarPin; saveProgress(); syncTermHud(); renderTerminal(); });
   setClick('setStatusPin',()=>{ statusPin=!statusPin; saveProgress(); syncTermHud(); renderTerminal(); });
   setClick('setWalletPin',()=>{ walletPin=!walletPin; saveProgress(); syncTermHud(); renderTerminal(); });
+  termBody.querySelectorAll('[data-skin-btn]').forEach(b=>b.addEventListener('click',()=>{
+    applyThrottleSkin(b.dataset.skinBtn); saveProgress(); renderTerminal();
+  }));
 }
 function openTerminal(){
   audioInit(); sfx.click();
