@@ -92,11 +92,11 @@
          border-radius:50%; border:var(--bw) solid var(--line); background:var(--cyan);
          box-shadow:2px 2px 0 var(--shadow); pointer-events:none; }
   #stick .lbl{ position:absolute; bottom:-17px; width:100%; text-align:center; font-size:var(--fs1); color:var(--ink); letter-spacing:2px; }
-  /* 换挡杆：8 档物理刻度 + 滑动档把头 + 实时速度读数，点选持续生效 */
-  #throttle{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s2));
-             bottom:calc(var(--safe-b) + 64px); width:210px; pointer-events:auto;
+  /* 推进控制台：上下拨动档把 + 半圆速度仪表盘，rAF 弹簧插值保持顺滑 */
+  #throttle{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s1));
+             bottom:calc(var(--safe-b) + 64px); width:250px; pointer-events:auto;
              border:var(--bw) solid var(--line); background:var(--panel);
-             box-shadow:var(--sh), inset 0 2px 0 rgba(255,255,255,.10); padding:var(--s1) var(--s1) 5px; }
+             box-shadow:var(--sh), inset 0 2px 0 rgba(255,255,255,.10); padding:var(--s1) var(--s1) 4px; }
   #throttle::before,#throttle::after{ content:''; position:absolute; width:4px; height:4px;
                                       background:var(--dim); border:1px solid var(--line); pointer-events:none; }
   #throttle::before{ left:3px; top:3px; } #throttle::after{ right:3px; top:3px; }
@@ -105,23 +105,29 @@
   #throttle .thHead .thTitle{ font-weight:800; }
   #throttle .thHead b{ color:var(--cyan); font-size:var(--fs2); font-variant-numeric:tabular-nums; }
   #throttle .thHead .thSpd{ color:var(--gold); font-variant-numeric:tabular-nums; font-weight:800; }
-  #throttle .thTrack{ position:relative; height:16px; margin:0 2px 4px;
-                      background:#0d112c; border:2px solid var(--line); overflow:hidden; }
-  #throttle .thTrack .thSeg{ position:absolute; top:0; bottom:0; width:12.5%; border-right:1px solid rgba(11,12,28,.7); }
-  #throttle .thTrack .thSeg.cool{ background:#1d3a68; }
-  #throttle .thTrack .thSeg.mid{ background:#2a5f8f; }
-  #throttle .thTrack .thSeg.hot{ background:#8a4a28; }
-  #throttle .thTrack .thSeg.warp{ background:#a37a2c; }
-  #throttle .thTrack .thSlider{ position:absolute; top:-2px; bottom:-2px; width:14px; margin-left:-7px;
-                                background:var(--ink); border:2px solid var(--line);
-                                box-shadow:inset 0 -4px 0 rgba(0,0,0,.28), 2px 0 0 var(--shadow);
-                                transition:left 180ms var(--ease); }
-  #throttle .thTrack .thSlider::after{ content:''; position:absolute; left:3px; right:3px; top:3px; height:3px;
-                                       background:var(--cyan); }
-  #throttle .gears{ display:grid; grid-template-columns:repeat(4,1fr); gap:2px; }
+  #throttle .thMain{ display:flex; align-items:stretch; gap:var(--s1); }
+  #throttle .thInstrument{ position:relative; flex:0 0 56px; height:92px;
+                           background:#0d112c; border:2px solid var(--line);
+                           touch-action:none; cursor:ns-resize; overflow:hidden; }
+  #throttle .thDial{ display:block; width:52px; height:28px; margin:0 auto; }
+  #throttle .thDial .dialBg{ fill:none; stroke:#2a3a72; stroke-width:4; }
+  #throttle .thDial .dialArc{ fill:none; stroke:var(--cyan); stroke-width:4;
+                              stroke-dasharray:81.7; stroke-dashoffset:81.7; }
+  #throttle .thDial .needle{ stroke:var(--gold); stroke-width:2.5; }
+  #throttle .thSlot{ position:relative; height:58px; margin:2px 6px 0; }
+  #throttle .thSlot::before{ content:''; position:absolute; left:50%; top:2px; bottom:2px; width:6px;
+                             margin-left:-3px; background:#07091A; border:2px solid #3a4987; }
+  #throttle .thTick{ position:absolute; left:2px; right:2px; height:2px; background:#3a4987; }
+  #throttle .thLever{ position:absolute; left:50%; top:0; width:32px; height:14px; margin-left:-16px;
+                      will-change:transform; pointer-events:none; }
+  #throttle .thLever .thKnob{ position:absolute; inset:0; background:var(--ink); border:2px solid var(--line);
+                              box-shadow:inset 0 -4px 0 rgba(11,12,28,.35), 2px 2px 0 var(--shadow); }
+  #throttle .thLever .thKnob::after{ content:''; position:absolute; left:4px; right:4px; top:3px; height:3px;
+                                     background:var(--cyan); }
+  #throttle .gears{ flex:1; display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(2,1fr); gap:2px; }
   #throttle .gear{ position:relative; appearance:none; border:2px solid var(--line); background:var(--panel2);
                    color:var(--muted); font:inherit; font-size:var(--fs2); font-weight:800;
-                   min-height:44px; padding:0; cursor:pointer; touch-action:none;
+                   min-width:44px; min-height:44px; padding:0; cursor:pointer; touch-action:none;
                    box-shadow:inset 0 -3px 0 rgba(11,12,28,.45); transition:background-color var(--d1) var(--ease); }
   #throttle .gear::after{ content:''; position:absolute; left:6px; right:6px; bottom:5px; height:2px;
                           background:rgba(255,246,232,.25); }
@@ -131,12 +137,13 @@
   #throttle .gear[data-gear="1"].on,#throttle .gear[data-gear="2"].on,#throttle .gear[data-gear="3"].on{ background:var(--cyan); }
   #throttle .gear[data-gear="6"].on,#throttle .gear[data-gear="7"].on{ background:var(--gold); }
   #throttle .wTrack{ height:4px; background:#0d112c; border:1px solid var(--line); margin:4px 2px 0; }
-  #throttle .wTrack i{ display:block; height:100%; width:0%; background:var(--cyan); transition:width 120ms linear; }
+  #throttle .wTrack i{ display:block; height:100%; width:0%; background:var(--cyan); }
   #throttle.warm{ border-color:var(--gold); }
   #throttle.warm .thHead b{ color:var(--gold); }
   #throttle.warp{ border-color:var(--gold); box-shadow:var(--sh), 0 0 0 2px var(--gold), inset 0 2px 0 rgba(255,255,255,.14); }
   #throttle.warp .thHead b{ color:var(--gold); }
-  #throttle.warp .thSlider::after{ background:var(--gold); }
+  #throttle.warp .thLever .thKnob::after{ background:var(--gold); }
+  #throttle.warp .thDial .dialArc{ stroke:var(--gold); }
   /* 右侧动作按钮纵向错档：224 / 280 / 336 / 392，绝不互相压盖 */
   #skillBtn,#dock,#returnBtn,#mothershipBtn,#warpJump{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s3));
          width:88px; min-height:48px; padding:var(--s2) var(--s1);
@@ -544,21 +551,28 @@
 <button id="radar" title="星图雷达 · 点击地标自动导航" aria-label="星图雷达，点击地标自动导航"><canvas id="radarCv" width="102" height="102"></canvas></button>
 <div id="stick"><div id="knob"></div><div class="lbl">MOVE</div></div>
 <div id="throttle" aria-label="推进档把">
-  <div class="thHead"><span class="thTitle">推进档位</span><b id="gearTag">0 · 滑行</b><span class="thSpd" id="thSpd">00.0</span></div>
-  <div class="thTrack" aria-hidden="true">
-    <i class="thSeg cool"></i><i class="thSeg cool"></i><i class="thSeg mid"></i><i class="thSeg mid"></i>
-    <i class="thSeg mid"></i><i class="thSeg hot"></i><i class="thSeg warp"></i><i class="thSeg warp"></i>
-    <i class="thSlider" id="thSlider"></i>
-  </div>
-  <div class="gears">
-    <button class="gear on" data-gear="0" aria-label="0 档 滑行">0</button>
-    <button class="gear" data-gear="1" aria-label="1 档 怠速">1</button>
-    <button class="gear" data-gear="2" aria-label="2 档 巡航">2</button>
-    <button class="gear" data-gear="3" aria-label="3 档 推进">3</button>
-    <button class="gear" data-gear="4" aria-label="4 档 加速">4</button>
-    <button class="gear" data-gear="5" aria-label="5 档 超速">5</button>
-    <button class="gear" data-gear="6" aria-label="6 档 加力">6</button>
-    <button class="gear" data-gear="7" aria-label="7 档 曲速临界">7</button>
+  <div class="thHead"><span class="thTitle">推进</span><b id="gearTag">0 · 滑行</b><span class="thSpd" id="thSpd">00.0</span></div>
+  <div class="thMain">
+    <div class="thInstrument" id="leverTrack" role="slider" aria-label="上下拨动档把" aria-valuemin="0" aria-valuemax="7" aria-valuenow="0" tabindex="0">
+      <svg class="thDial" viewBox="0 0 64 34" aria-hidden="true">
+        <path class="dialBg" d="M6 30 A26 26 0 0 1 58 30"/>
+        <path class="dialArc" id="dialArc" d="M6 30 A26 26 0 0 1 58 30"/>
+        <g id="dialNeedle" transform="rotate(-90 32 30)"><line class="needle" x1="32" y1="30" x2="32" y2="8"/></g>
+      </svg>
+      <div class="thSlot" id="thSlot">
+        <div class="thLever" id="thLever"><span class="thKnob"></span></div>
+      </div>
+    </div>
+    <div class="gears">
+      <button class="gear on" data-gear="0" aria-label="0 档 滑行">0</button>
+      <button class="gear" data-gear="1" aria-label="1 档 怠速">1</button>
+      <button class="gear" data-gear="2" aria-label="2 档 巡航">2</button>
+      <button class="gear" data-gear="3" aria-label="3 档 推进">3</button>
+      <button class="gear" data-gear="4" aria-label="4 档 加速">4</button>
+      <button class="gear" data-gear="5" aria-label="5 档 超速">5</button>
+      <button class="gear" data-gear="6" aria-label="6 档 加力">6</button>
+      <button class="gear" data-gear="7" aria-label="7 档 曲速临界">7</button>
+    </div>
   </div>
   <div class="wTrack" title="曲速蓄能"><i id="warpFill"></i></div>
 </div>
@@ -2418,7 +2432,7 @@ function applyScale(mode, silent=false){
 
 // === 输入 / 镜头 / 聚焦 ===
 const keys={}, input={x:0,y:0,boost:false};
-let camYaw=.28, camPitch=.52, camDist=27, focus='ship';
+let camYaw=.28, camPitch=.52, camDist=27, focus='ship', camBoost=0, curMaxSpd=0;
 const shipPos=new THREE.Vector3(0,0,4);
 let shipYaw=0, shipRoll=0, shipPitch=0, speed=0, energy=1;
 const shipVel=new THREE.Vector3(); let engineSpool=0, wasSpoolReady=false, brakeDist=0;
@@ -2477,22 +2491,46 @@ stick.addEventListener('pointerdown',e=>{ stickId=e.pointerId; stick.setPointerC
 stick.addEventListener('pointermove',e=>{ if(e.pointerId===stickId) stickMove(e); });
 function stickEnd(e){ if(e.pointerId===stickId){ stickId=null; input.x=input.y=0; knob.style.transform=''; } }
 stick.addEventListener('pointerup',stickEnd); stick.addEventListener('pointercancel',stickEnd);
-// === 8 档物理档把：点选持续生效，7 档蓄满曲速后可跃迁 ===
+// === 上下拨动档把 + 速度仪表盘：弹簧插值驱动，7 档蓄满曲速后可跃迁 ===
 const GEAR_NAMES=['滑行','怠速','巡航','推进','加速','超速','加力','曲速临界'];
 const GEAR_SPD=[0,3.2,6.0,9.5,13.5,18.0,23.0,29.0];
 const GEAR_MAX=GEAR_NAMES.length-1;
+const LEVER_TRAVEL=44;
 let gear=0, warpCharge=0, warpReadyTimer=0, lastGearUI='', lastSpdTxt='';
+let leverPos=0, leverVel=0, needleVal=0, leverDrag=false;
 const throttleEl=document.getElementById('throttle'), boostBtn=throttleEl;
 const gearBtns=[...throttleEl.querySelectorAll('.gear')];
 const gearTagEl=document.getElementById('gearTag'), warpFillEl=document.getElementById('warpFill');
-const thSliderEl=document.getElementById('thSlider'), thSpdEl=document.getElementById('thSpd');
-const warpJumpBtn=document.getElementById('warpJump');
+const thSpdEl=document.getElementById('thSpd'), warpJumpBtn=document.getElementById('warpJump');
+const leverTrackEl=document.getElementById('leverTrack'), thSlotEl=document.getElementById('thSlot');
+const thLeverEl=document.getElementById('thLever'), dialArcEl=document.getElementById('dialArc');
+const dialNeedleEl=document.getElementById('dialNeedle');
+for(let i=0;i<=GEAR_MAX;i++){
+  const tk=document.createElement('i'); tk.className='thTick';
+  tk.style.top=(LEVER_TRAVEL-(i/GEAR_MAX)*LEVER_TRAVEL+6)+'px';
+  thSlotEl.insertBefore(tk,thLeverEl);
+}
 function setGear(g){
   g=Math.max(0,Math.min(GEAR_MAX,g|0));
   if(g===gear) return;
   gear=g; audioInit(); if(g>0) sfx.boost(); else sfx.click();
   syncGearUI();
 }
+function leverFromPointer(e){
+  const r=thSlotEl.getBoundingClientRect();
+  const v=1-(e.clientY-r.top-7)/LEVER_TRAVEL;
+  setGear(Math.round(Math.max(0,Math.min(1,v))*GEAR_MAX));
+}
+leverTrackEl.addEventListener('pointerdown',e=>{
+  e.stopPropagation(); leverDrag=true; leverTrackEl.setPointerCapture(e.pointerId);
+  leverFromPointer(e);
+});
+leverTrackEl.addEventListener('pointermove',e=>{ if(leverDrag) leverFromPointer(e); });
+leverTrackEl.addEventListener('pointerup',()=>{ leverDrag=false; });
+leverTrackEl.addEventListener('pointercancel',()=>{ leverDrag=false; });
+leverTrackEl.addEventListener('wheel',e=>{
+  e.preventDefault(); e.stopPropagation(); setGear(gear+(e.deltaY<0?1:-1));
+},{passive:false});
 gearBtns.forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); setGear(+b.dataset.gear); }));
 warpJumpBtn.addEventListener('click',e=>{
   e.stopPropagation(); if(warpCharge<1||warping||combatActive) return;
@@ -2505,13 +2543,24 @@ function syncGearUI(){
     lastGearUI=key;
     gearBtns.forEach(b=>b.classList.toggle('on',+b.dataset.gear===gear));
     gearTagEl.textContent=gear+' · '+GEAR_NAMES[gear];
+    leverTrackEl.setAttribute('aria-valuenow',String(gear));
     throttleEl.classList.toggle('warp',gear>=7);
-    thSliderEl.style.left='calc(7px + (100% - 14px) * '+(gear/GEAR_MAX)+')';
     warpFillEl.style.width=Math.round(warpCharge*100)+'%';
     warpJumpBtn.classList.toggle('show',ready);
   }
   const txt=(speed>=10?speed.toFixed(1):('0'+speed.toFixed(1))).padStart(4,'0');
   if(txt!==lastSpdTxt){ lastSpdTxt=txt; thSpdEl.textContent=txt; }
+}
+function tickGearAnim(dt){
+  const step=Math.min(.05,Math.max(.001,dt));
+  const acc=(gear-leverPos)*210-leverVel*26;
+  leverVel+=acc*step; leverPos+=leverVel*step;
+  thLeverEl.style.transform='translate3d(0,'+(LEVER_TRAVEL-(leverPos/GEAR_MAX)*LEVER_TRAVEL).toFixed(2)+'px,0)';
+  const maxDial=GEAR_SPD[GEAR_MAX]*shipStats().speedMul;
+  const target=Math.max(0,Math.min(1,speed/maxDial));
+  needleVal+=(target-needleVal)*Math.min(1,step*8);
+  dialNeedleEl.setAttribute('transform','rotate('+(-90+needleVal*180).toFixed(1)+' 32 30)');
+  dialArcEl.style.strokeDashoffset=(81.7*(1-needleVal)).toFixed(1);
 }
 addEventListener('keydown',e=>{
   if(/^Digit[0-7]$/.test(e.code)) setGear(+e.code.slice(5));
@@ -3386,8 +3435,10 @@ let hangarTab='fleet', pendingSlot=0;
 const previewStage=document.getElementById('previewStage'), previewCv=document.getElementById('previewCv');
 const pvNameEl=document.getElementById('pvName'), pvSpecEl=document.getElementById('pvSpec');
 const pvCalloutEl=document.getElementById('pvCallout');
-let pvRenderer=null, pvScene=null, pvCamera=null, pvRoot=null, pvModel=null, pvHalo=null, pvGhost=null;
+let pvRenderer=null, pvScene=null, pvCamera=null, pvRoot=null, pvFxRoot=null, pvModel=null;
+let pvHalo=null, pvGhost=null, pvHiMat=null, pvFitSpan=0;
 let pvYaw=.62, pvPitch=.30, pvDrag=false, pvLastX=0, pvLastY=0, pvKey=null, pvSig='';
+const pvCache=new Map();
 function previewInit(){
   if(pvRenderer) return;
   try{ pvRenderer=new THREE.WebGLRenderer({canvas:previewCv,antialias:false,alpha:true,powerPreference:'low-power'}); }
@@ -3395,12 +3446,14 @@ function previewInit(){
   pvRenderer.setPixelRatio(Math.min(1.5,devicePixelRatio||1));
   pvScene=new THREE.Scene(); pvCamera=new THREE.PerspectiveCamera(38,2,.1,200);
   pvRoot=new THREE.Group(); pvScene.add(pvRoot);
+  pvFxRoot=new THREE.Group(); pvScene.add(pvFxRoot);
+  pvHiMat=celMaterial(0x7cf0d0,{emissive:0x3ce6f5,emissiveIntensity:.85,spec:false,rim:false});
   pvHalo=new THREE.Mesh(new THREE.TorusGeometry(1,.055,6,20),
     new THREE.MeshBasicMaterial({color:0x3ce6f5,transparent:true,opacity:.85,depthWrite:false,fog:false}));
-  pvHalo.visible=false; pvRoot.add(pvHalo);
+  pvHalo.visible=false; pvFxRoot.add(pvHalo);
   pvGhost=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.2,1.8),
     new THREE.MeshBasicMaterial({color:0xffd45e,wireframe:true,transparent:true,opacity:.9,depthWrite:false,fog:false}));
-  pvGhost.visible=false; pvRoot.add(pvGhost);
+  pvGhost.visible=false; pvFxRoot.add(pvGhost);
   previewStage.addEventListener('pointerdown',e=>{ pvDrag=true; pvLastX=e.clientX; pvLastY=e.clientY; });
   addEventListener('pointerup',()=>{ pvDrag=false; });
   previewStage.addEventListener('pointermove',e=>{
@@ -3411,12 +3464,20 @@ function previewInit(){
 }
 function previewSet(type,slots,name,spec){
   previewInit(); if(!pvRenderer) return;
-  const sig=type+'|'+(slots||[]).join(',');
-  if(sig===pvSig) return;
-  pvSig=sig;
-  while(pvRoot.children.length) pvRoot.remove(pvRoot.children[0]);
-  pvModel=buildShipModel(type,slots||[],pvRoot,true,{preview:true});
-  pvKey=null;
+  const sl=slots||defaultSlots(type);
+  const sig=type+'|'+sl.join(',');
+  if(sig!==pvSig){
+    pvSig=sig;
+    if(pvModel){ previewHighlight(null); pvRoot.remove(pvModel); pvModel=null; }
+    let m=pvCache.get(sig);
+    if(!m){
+      m=buildShipModel(type,sl,new THREE.Group(),true,{preview:true});
+      pvCache.set(sig,m);
+      if(pvCache.size>12){ const oldKey=pvCache.keys().next().value; pvCache.delete(oldKey); }
+    }
+    pvModel=m; pvModel.visible=true; pvRoot.add(pvModel);
+    pvKey=null; pvFitSpan=0;
+  }
   pvNameEl.textContent=name||SHIP_TYPES[type].n;
   pvSpecEl.textContent=spec||'';
 }
@@ -3430,9 +3491,8 @@ function previewHighlight(key,label,slotIdx){
   const list=key?nodes[key]:null;
   pvHalo.visible=false; pvGhost.visible=false; pvCalloutEl.classList.remove('on');
   if(list&&list.length){
-    const hi=celMaterial(0x7cf0d0,{emissive:0x3ce6f5,emissiveIntensity:.85,spec:false,rim:false});
     for(const n of list) n.group.traverse(o=>{
-      if(o.isMesh){ if(!o.userData.pvMat) o.userData.pvMat=o.material; o.material=hi; }
+      if(o.isMesh){ if(!o.userData.pvMat) o.userData.pvMat=o.material; o.material=pvHiMat; }
     });
     const p=list[0].pos;
     pvHalo.position.set(p[0],p[1],p[2]); pvHalo.visible=true;
@@ -3458,6 +3518,8 @@ function previewTick(t){
     pvRoot.rotation.y=pvYaw+Math.sin(t*.35)*.08;
     pvRoot.rotation.x=pvPitch;
     pvRoot.position.y=Math.sin(t*1.3)*.08;
+    pvFxRoot.rotation.copy(pvRoot.rotation);
+    pvFxRoot.position.copy(pvRoot.position);
   }
   if(pvHalo.visible){
     pvHalo.rotation.y=t*3; pvHalo.rotation.x=Math.PI/2;
@@ -3467,11 +3529,13 @@ function previewTick(t){
   pvCamera.aspect=w/h; pvCamera.updateProjectionMatrix();
   let dist=14;
   if(pvModel){
-    pvModel.updateWorldMatrix(true,true);
-    const box=new THREE.Box3().setFromObject(pvRoot), sz=box.getSize(new THREE.Vector3());
-    const span=Math.max(sz.x,sz.z,sz.y*1.5);
+    if(!pvFitSpan){
+      pvModel.updateWorldMatrix(true,true);
+      const box=new THREE.Box3().setFromObject(pvModel), sz=box.getSize(new THREE.Vector3());
+      pvFitSpan=Math.max(sz.x,sz.z,sz.y*1.5);
+    }
     const halfTan=Math.tan(THREE.MathUtils.degToRad(pvCamera.fov/2));
-    dist=Math.max(8,span/(2*halfTan*Math.min(1,pvCamera.aspect))*.78);
+    dist=Math.max(8,pvFitSpan/(2*halfTan*Math.min(1,pvCamera.aspect))*.78);
   }
   pvCamera.position.set(0,0,dist); pvCamera.lookAt(0,0,0);
   pvRenderer.render(pvScene,pvCamera);
@@ -4200,7 +4264,10 @@ function animate(){
   fwd.set(-Math.sin(camYaw),0,-Math.cos(camYaw));
   right.set(Math.cos(camYaw),0,-Math.sin(camYaw));
   move.set(0,0,0).addScaledVector(fwd,iy*mag).addScaledVector(right,ix*mag);
-  const maxSpd=GEAR_SPD[effGear]*hst.speedMul;
+  // 平滑目标速度上限，避免换档/加力瞬间速度硬截断产生提速抖动
+  const targetMaxSpd=GEAR_SPD[effGear]*hst.speedMul;
+  curMaxSpd+=(targetMaxSpd-curMaxSpd)*Math.min(1,dt*(targetMaxSpd>curMaxSpd?3.2:4.5));
+  const maxSpd=curMaxSpd;
   const autoPilot=dockTimer>0||returnTimer>0||navActive;
   if(autoPilot){
     shipVel.set(0,0,0); speed=0;
@@ -4367,18 +4434,21 @@ function animate(){
   camGoal.copy(focusPoints[focus]());
   const followRate=4/Math.pow(H.mass,.22);
   camTarget.lerp(camGoal,Math.min(1,dt*(focus==='ship'?followRate:2.6)));
-  const p=camPitch, d=focus==='ship'?(camDist+(boosting?2.5:0)):camDist;
-  const shake=camShake*.32;
-  camera.position.set(camTarget.x+Math.sin(camYaw)*Math.cos(p)*d+(Math.random()-.5)*shake,
-    camTarget.y+Math.sin(p)*d+(Math.random()-.5)*shake,
-    camTarget.z+Math.cos(camYaw)*Math.cos(p)*d+(Math.random()-.5)*shake);
+  camBoost+=((boosting?1:0)-camBoost)*Math.min(1,dt*3.4);
+  const p=camPitch, d=focus==='ship'?(camDist+camBoost*2.5):camDist;
+  const shake=camShake*.28;
+  const sx=Math.sin(t*47.3)*shake, sy=Math.cos(t*53.7)*shake, sz=Math.sin(t*41.9+1.3)*shake;
+  camera.position.set(camTarget.x+Math.sin(camYaw)*Math.cos(p)*d+sx,
+    camTarget.y+Math.sin(p)*d+sy,
+    camTarget.z+Math.cos(camYaw)*Math.cos(p)*d+sz);
   camera.lookAt(camTarget);
-  camera.fov+=((boosting?S.fov+6:S.fov)-camera.fov)*Math.min(1,dt*followRate);
+  camera.fov+=((S.fov+camBoost*6)-camera.fov)*Math.min(1,dt*followRate);
   camera.updateProjectionMatrix();
   updateTrail(dt,boosting);
   document.getElementById('speedlines').classList.toggle('on',boosting);
   renderer.render(scene,camera);
   previewTick(t);
+  tickGearAnim(dt);
 
   syncHUD();
   document.getElementById('spd').textContent=String(Math.round(speed*12)).padStart(3,'0');
