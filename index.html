@@ -3142,33 +3142,58 @@ hpFillMesh.frustumCulled=false; combatRoot.add(hpFillMesh);
 // 死亡爆炸碎片与冲击环：全部预分配，运行时零 Mesh 创建
 const debrisMesh=new THREE.InstancedMesh(UNIT,celMaterial(0xffb85a,{emissive:0xff7b3d,emissiveIntensity:.8,spec:false,rim:false}),DEBRIS_MAX);
 debrisMesh.frustumCulled=false; combatRoot.add(debrisMesh);
-// 敌机焦黑残骸：断裂船体 + 分离翼片 + 外露肋条 + 断口余烬 + 近黑描边，全部预分配
+// 敌机焦黑残骸：可辨认的半截敌机——鼻锥/焦黄座舱/锯齿断口/折翼/熄灭引擎/余烬与黑烟
 const WRECK_MAX=14;
 // 体素网格部件表：b=批次, p=局部基准位, s=尺寸, r=断裂倾角, sep=缓慢分离方向, o=是否描边
 const WRECK_PARTS=[
-  {b:'hull',  p:[ .04,.00, .58], s:[.78,.36,.70], r:[0,0,-.04],                 o:1},
-  {b:'hull',  p:[-.20,.03,-.22], s:[.86,.32,.64], r:[.03,.14,.12],               o:1},
-  {b:'hull',  p:[ .26,.12,-1.18], s:[.56,.26,.72], r:[.08,-.24,.26], sep:[ .18,.06,-.42], o:1},
-  {b:'hull',  p:[-.28,.08, 1.24], s:[.42,.22,.36], r:[0,.30,-.18],   sep:[-.18,.04, .34]},
-  {b:'plate', p:[-.88,-.04,.08],  s:[.72,.12,.56], r:[.04,-.08,-.18], sep:[-.06,.02,0],    o:1},
-  {b:'plate', p:[-1.72,-.12,-.28],s:[.52,.10,.34], r:[.12,-.30,-.44], sep:[-.34,.04,-.16]},
-  {b:'plate', p:[ .84,.06,-.22],  s:[.58,.11,.46], r:[-.06,.14,.24],  sep:[ .06,.04,0],    o:1},
-  {b:'plate', p:[ 1.56,.16,-.68], s:[.42,.09,.30], r:[.18,.36,.52],   sep:[ .30,.10,-.24]},
-  {b:'rib',   p:[-.32,.18,-.46],  s:[.10,.08,.66], r:[0,.06,-.04]},
-  {b:'rib',   p:[ .32,.18,-.46],  s:[.10,.08,.66], r:[0,-.08,.04]},
-  {b:'ember', p:[-.10,.12,-.42],  s:[.16,.09,.18], r:[0,.10,.05]},
-  {b:'ember', p:[ .20,.18,-.84],  s:[.14,.09,.16], r:[0,-.10,.05],    sep:[ .08,.02,-.14]}
+  {b:'hull',    p:[ 0.00,.00, 1.02], s:[.34,.20,.40], r:[0,0,-.03],                 o:1},
+  {b:'hull',    p:[-.22,.00, .62],   s:[.34,.34,.54], r:[0,0,-.03],                 o:1},
+  {b:'hull',    p:[ .22,.00, .62],   s:[.34,.34,.54], r:[0,0,-.03],                 o:1},
+  {b:'cockpit', p:[ 0.00,.20, .48],  s:[.40,.14,.14], r:[0,0,-.03],                 o:1},
+  {b:'cockpit', p:[ 0.00,.14, .44],  s:[.36,.10,.34], r:[0,0,-.03]},
+  {b:'hull',    p:[-.46,.04, .52],   s:[.14,.24,.42], r:[0,0,-.03]},
+  {b:'hull',    p:[ .46,.02, .56],   s:[.14,.22,.38], r:[0,0,-.03]},
+  {b:'scorch',  p:[-.18,.16, .22],   s:[.22,.20,.26], r:[.08,.06,-.06],             o:1},
+  {b:'scorch',  p:[ .14,-.04, .18],  s:[.24,.16,.32], r:[-.06,.10,.08],             o:1},
+  {b:'scorch',  p:[-.04,-.12, .28],  s:[.28,.12,.18], r:[0,-.06,.04]},
+  {b:'rib',     p:[-.30,.18,-.12],   s:[.08,.08,.62], r:[0,.06,-.04]},
+  {b:'rib',     p:[ .30,.16,-.14],   s:[.08,.08,.58], r:[0,-.08,.04]},
+  {b:'plate',   p:[-.72,-.02, .08],  s:[.44,.12,.44], r:[.03,-.06,-.14],            o:1},
+  {b:'scorch',  p:[-.58,.05,-.14],   s:[.24,.06,.14], r:[.03,-.06,-.14]},
+  {b:'plate',   p:[ .76,.04, .02],   s:[.50,.12,.44], r:[-.04,.10,.14],             o:1},
+  {b:'plate',   p:[1.08,.30,-.18],   s:[.34,.10,.30], r:[.18,.30,.70],              o:1, sep:[.08,.06,0]},
+  {b:'plate',   p:[-1.32,-.16,-.34], s:[.38,.09,.26], r:[.22,-.45,-.62],            sep:[-.26,.04,-.12]},
+  {b:'plate',   p:[1.52,.24,-.56],   s:[.32,.08,.24], r:[.28,.45,.75],              sep:[.24,.08,-.18]},
+  {b:'hull',    p:[ .18,.08,-1.00],  s:[.54,.26,.62], r:[.06,-.22,.24], sep:[.16,.05,-.36], o:1},
+  {b:'scorch',  p:[ .06,.10,-.70],   s:[.42,.22,.14], r:[.06,-.22,.24], sep:[.16,.05,-.36], o:1},
+  {b:'engine',  p:[ .22,.08,-1.34],  s:[.30,.20,.14], r:[.06,-.22,.24], sep:[.16,.05,-.36]},
+  {b:'plate',   p:[ .28,.28,-1.02],  s:[.10,.28,.32], r:[.06,-.22,.24], sep:[.16,.05,-.36], o:1},
+  {b:'ember',   p:[-.06,.18, .04],   s:[.16,.10,.16], r:[0,.10,.05]},
+  {b:'ember',   p:[ .18,.16,-.74],   s:[.14,.08,.14], r:[0,-.10,.05], sep:[.12,.04,-.28]},
+  {b:'hot',     p:[-.04,.23, .06],   s:[.08,.06,.08]}
 ];
-const WRECK_BATCH={
-  hull:  new THREE.InstancedMesh(UNIT,celMaterial(0x6b2d3a,{emissive:0x3a141c,emissiveIntensity:.25,spec:false,rim:false}),WRECK_MAX*4),
-  plate: new THREE.InstancedMesh(UNIT,celMaterial(0x35263a,{spec:false,rim:false}),WRECK_MAX*4),
-  rib:   new THREE.InstancedMesh(UNIT,celMaterial(0x544c66,{spec:false,rim:false}),WRECK_MAX*2),
-  ember: new THREE.InstancedMesh(UNIT,celMaterial(0xff7b3d,{emissive:0xff7b3d,emissiveIntensity:.9,spec:false,rim:false}),WRECK_MAX*2),
-  outline:new THREE.InstancedMesh(UNIT,new THREE.MeshBasicMaterial({color:0x0b0d1b,side:THREE.BackSide,fog:false}),WRECK_MAX*5)
+const WRECK_COUNTS={}; WRECK_PARTS.forEach(part=>WRECK_COUNTS[part.b]=(WRECK_COUNTS[part.b]||0)+1);
+const WRECK_MATS={
+  hull:    celMaterial(0x622a37,{emissive:0x301016,emissiveIntensity:.20,spec:false,rim:false}),
+  scorch:  celMaterial(0x271d2c,{spec:false,rim:false}),
+  plate:   celMaterial(0x3a2a40,{spec:false,rim:false}),
+  cockpit: celMaterial(0x967238,{emissive:0x3c280a,emissiveIntensity:.18,spec:false,rim:false}),
+  rib:     celMaterial(0x544c66,{spec:false,rim:false}),
+  engine:  celMaterial(0x3b6a72,{spec:false,rim:false}),
+  ember:   celMaterial(0xff7b3d,{emissive:0xff7b3d,emissiveIntensity:.9,spec:false,rim:false}),
+  hot:     celMaterial(0xffe27a,{emissive:0xffd45e,emissiveIntensity:1.0,spec:false,rim:false})
 };
+const WRECK_BATCH={};
+for(const k in WRECK_COUNTS) WRECK_BATCH[k]=new THREE.InstancedMesh(UNIT,WRECK_MATS[k],WRECK_MAX*WRECK_COUNTS[k]);
+WRECK_BATCH.outline=new THREE.InstancedMesh(UNIT,
+  new THREE.MeshBasicMaterial({color:0x0b0d1b,side:THREE.BackSide,fog:false}),
+  WRECK_MAX*WRECK_PARTS.filter(p=>p.o).length);
+WRECK_BATCH.smoke=new THREE.InstancedMesh(UNIT,
+  new THREE.MeshBasicMaterial({color:0x242a44,transparent:true,opacity:.42,depthWrite:false,fog:false}),
+  WRECK_MAX*2);
 const wreckBodyMesh=WRECK_BATCH.hull, wreckWingMesh=WRECK_BATCH.plate;
 for(const m of Object.values(WRECK_BATCH)){ m.frustumCulled=false; combatRoot.add(m); }
-const wreckCounters={hull:0,plate:0,rib:0,ember:0,outline:0};
+const wreckCounters={}; for(const k in WRECK_BATCH) wreckCounters[k]=0;
 const _wq=new THREE.Quaternion(), _wq2=new THREE.Quaternion(), _we=new THREE.Euler(), _wp=new THREE.Vector3();
 const blastRings=Array.from({length:RING_MAX},()=>{
   const r=new THREE.Mesh(new THREE.RingGeometry(.85,1.15,8),
@@ -4047,7 +4072,7 @@ function updateLootFx(dt,t){
     _q.setFromAxisAngle(Y_AXIS,w.rot);
     for(let p=0;p<WRECK_PARTS.length;p++){
       const part=WRECK_PARTS[p], b=part.b;
-      if(b==='ember'&&Math.sin(t*13+i*2.1)<=-.3) continue;
+      if((b==='ember'||b==='hot')&&Math.sin(t*13+i*2.1+(b==='hot'?1.7:0))<=-.3) continue;
       const idx=wreckCounters[b]++;
       const sx=part.sep?part.sep[0]*drift:0, sy=part.sep?part.sep[1]*drift:0, sz=part.sep?part.sep[2]*drift:0;
       _wp.set(part.p[0]+sx,part.p[1]+sy,part.p[2]+sz).applyQuaternion(_q).multiplyScalar(s).add(w.pos);
@@ -4058,9 +4083,17 @@ function updateLootFx(dt,t){
       WRECK_BATCH[b].setMatrixAt(idx,_m4);
       if(part.o){
         const oi=wreckCounters.outline++;
-        _m4.compose(_wp,_wq2,_s.set(part.s[0]*s*1.10,part.s[1]*s*1.10,part.s[2]*s*1.10));
+        _m4.compose(_wp,_wq2,_s.set(part.s[0]*s*1.12,part.s[1]*s*1.12,part.s[2]*s*1.12));
         WRECK_BATCH.outline.setMatrixAt(oi,_m4);
       }
+    }
+    // 断口升起的体素黑烟：2 块错相上飘，硬切消失
+    for(let k=0;k<2;k++){
+      const ph=((t*.42+k*.5+i*.23)%1);
+      _wp.set((k-.5)*.24+ph*.08, .20+ph*.72, -.04-ph*.20).applyQuaternion(_q).multiplyScalar(s).add(w.pos);
+      const ss=(.12+ph*.16)*s;
+      _m4.compose(_wp,_wq.identity(),_s.set(ss,ss*.85,ss));
+      WRECK_BATCH.smoke.setMatrixAt(wreckCounters.smoke++,_m4);
     }
   }
   for(const k in WRECK_BATCH){
