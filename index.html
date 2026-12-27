@@ -11,7 +11,7 @@
     --line:#0B0C1C; --shadow:#07091A;
     --ink:#FFF6E8; --muted:#C8D0EE; --dim:#9FB0DC;
     --cyan:#3CE6F5; --orange:#FF7B3D; --gold:#FFD45E; --mint:#7CF0D0; --hp:#FF4A5E;
-    --bw:3px; --sh:4px 4px 0 var(--shadow);
+    --bw:3px; --bw2:2px; --sh:4px 4px 0 var(--shadow);
     --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px;
     --fs1:11px; --fs2:13px; --fs3:16px; --fs4:20px; --fsn:15px;
     --d1:120ms; --d2:180ms; --d3:240ms; --ease:cubic-bezier(.22,1,.36,1);
@@ -92,34 +92,61 @@
          border-radius:50%; border:var(--bw) solid var(--line); background:var(--cyan);
          box-shadow:2px 2px 0 var(--shadow); pointer-events:none; }
   #stick .lbl{ position:absolute; bottom:-17px; width:100%; text-align:center; font-size:var(--fs1); color:var(--ink); letter-spacing:2px; }
-  /* 换挡杆：点选档位持续生效，右手无需长按 */
-  #throttle{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s3));
-             bottom:calc(var(--safe-b) + 68px); width:196px; pointer-events:auto;
+  /* 换挡杆：8 档物理刻度 + 滑动档把头 + 实时速度读数，点选持续生效 */
+  #throttle{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s2));
+             bottom:calc(var(--safe-b) + 64px); width:210px; pointer-events:auto;
              border:var(--bw) solid var(--line); background:var(--panel);
-             box-shadow:var(--sh); padding:var(--s1); }
-  #throttle .thHead{ display:flex; align-items:center; justify-content:space-between; gap:var(--s1);
-                     font-size:var(--fs1); color:var(--muted); letter-spacing:.4px; margin-bottom:var(--s1); }
-  #throttle .thHead b{ color:var(--cyan); font-variant-numeric:tabular-nums; }
+             box-shadow:var(--sh), inset 0 2px 0 rgba(255,255,255,.10); padding:var(--s1) var(--s1) 5px; }
+  #throttle::before,#throttle::after{ content:''; position:absolute; width:4px; height:4px;
+                                      background:var(--dim); border:1px solid var(--line); pointer-events:none; }
+  #throttle::before{ left:3px; top:3px; } #throttle::after{ right:3px; top:3px; }
+  #throttle .thHead{ display:flex; align-items:baseline; justify-content:space-between; gap:var(--s1);
+                     font-size:var(--fs1); color:var(--muted); letter-spacing:.3px; margin:0 2px 3px; }
+  #throttle .thHead .thTitle{ font-weight:800; }
+  #throttle .thHead b{ color:var(--cyan); font-size:var(--fs2); font-variant-numeric:tabular-nums; }
+  #throttle .thHead .thSpd{ color:var(--gold); font-variant-numeric:tabular-nums; font-weight:800; }
+  #throttle .thTrack{ position:relative; height:16px; margin:0 2px 4px;
+                      background:#0d112c; border:2px solid var(--line); overflow:hidden; }
+  #throttle .thTrack .thSeg{ position:absolute; top:0; bottom:0; width:12.5%; border-right:1px solid rgba(11,12,28,.7); }
+  #throttle .thTrack .thSeg.cool{ background:#1d3a68; }
+  #throttle .thTrack .thSeg.mid{ background:#2a5f8f; }
+  #throttle .thTrack .thSeg.hot{ background:#8a4a28; }
+  #throttle .thTrack .thSeg.warp{ background:#a37a2c; }
+  #throttle .thTrack .thSlider{ position:absolute; top:-2px; bottom:-2px; width:14px; margin-left:-7px;
+                                background:var(--ink); border:2px solid var(--line);
+                                box-shadow:inset 0 -4px 0 rgba(0,0,0,.28), 2px 0 0 var(--shadow);
+                                transition:left 180ms var(--ease); }
+  #throttle .thTrack .thSlider::after{ content:''; position:absolute; left:3px; right:3px; top:3px; height:3px;
+                                       background:var(--cyan); }
   #throttle .gears{ display:grid; grid-template-columns:repeat(4,1fr); gap:2px; }
-  #throttle .gear{ appearance:none; border:var(--bw2) solid var(--line); background:var(--panel2);
+  #throttle .gear{ position:relative; appearance:none; border:2px solid var(--line); background:var(--panel2);
                    color:var(--muted); font:inherit; font-size:var(--fs2); font-weight:800;
-                   min-height:44px; padding:0; cursor:pointer; touch-action:none; }
+                   min-height:44px; padding:0; cursor:pointer; touch-action:none;
+                   box-shadow:inset 0 -3px 0 rgba(11,12,28,.45); transition:background-color var(--d1) var(--ease); }
+  #throttle .gear::after{ content:''; position:absolute; left:6px; right:6px; bottom:5px; height:2px;
+                          background:rgba(255,246,232,.25); }
+  #throttle .gear[data-gear="6"],#throttle .gear[data-gear="7"]{ color:var(--gold); }
   #throttle .gear.on{ background:var(--orange); color:#1a0e08; box-shadow:inset 0 -4px 0 rgba(0,0,0,.22); }
-  #throttle .gear[data-gear="3"].on{ background:var(--cyan); }
-  #throttle .wTrack{ height:4px; background:#0d112c; border:1px solid var(--line); margin-top:var(--s1); }
-  #throttle .wTrack i{ display:block; height:100%; width:0%; background:var(--gold); }
+  #throttle .gear.on::after{ background:rgba(26,14,8,.55); }
+  #throttle .gear[data-gear="1"].on,#throttle .gear[data-gear="2"].on,#throttle .gear[data-gear="3"].on{ background:var(--cyan); }
+  #throttle .gear[data-gear="6"].on,#throttle .gear[data-gear="7"].on{ background:var(--gold); }
+  #throttle .wTrack{ height:4px; background:#0d112c; border:1px solid var(--line); margin:4px 2px 0; }
+  #throttle .wTrack i{ display:block; height:100%; width:0%; background:var(--cyan); transition:width 120ms linear; }
   #throttle.warm{ border-color:var(--gold); }
   #throttle.warm .thHead b{ color:var(--gold); }
-  /* 右侧动作按钮纵向错档：176 / 232 / 288 / 344，绝不互相压盖 */
+  #throttle.warp{ border-color:var(--gold); box-shadow:var(--sh), 0 0 0 2px var(--gold), inset 0 2px 0 rgba(255,255,255,.14); }
+  #throttle.warp .thHead b{ color:var(--gold); }
+  #throttle.warp .thSlider::after{ background:var(--gold); }
+  /* 右侧动作按钮纵向错档：224 / 280 / 336 / 392，绝不互相压盖 */
   #skillBtn,#dock,#returnBtn,#mothershipBtn,#warpJump{ position:fixed; z-index:6; right:calc(var(--safe-r) + var(--s3));
          width:88px; min-height:48px; padding:var(--s2) var(--s1);
          border:var(--bw) solid var(--line); background:var(--cyan); color:var(--line);
          font:inherit; font-size:var(--fs2); font-weight:800; letter-spacing:.5px;
          box-shadow:var(--sh); display:none; cursor:pointer; touch-action:none; }
-  #skillBtn{ bottom:calc(var(--safe-b) + 176px); }
-  #dock,#returnBtn{ bottom:calc(var(--safe-b) + 232px); }
-  #mothershipBtn{ bottom:calc(var(--safe-b) + 288px); background:var(--gold); }
-  #warpJump{ bottom:calc(var(--safe-b) + 344px); background:var(--cyan); }
+  #skillBtn{ bottom:calc(var(--safe-b) + 224px); }
+  #dock,#returnBtn{ bottom:calc(var(--safe-b) + 280px); }
+  #mothershipBtn{ bottom:calc(var(--safe-b) + 336px); background:var(--gold); }
+  #warpJump{ bottom:calc(var(--safe-b) + 392px); background:var(--cyan); }
   #returnBtn{ background:var(--orange); color:#1a0e08; }
   #skillBtn.cd{ background:var(--panel); color:var(--muted); }
   #dock.show,#returnBtn.show,#skillBtn.show,#mothershipBtn.show,#warpJump.show{ display:block; }
@@ -270,28 +297,52 @@
   #termBtn::after{ content:''; display:inline-block; width:7px; height:7px; margin-left:6px;
                    background:var(--cyan); box-shadow:0 0 0 2px var(--line); }
   #termBtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--shadow); }
-  #terminal{ position:fixed; inset:0; z-index:12; display:none; align-items:flex-end; justify-content:center;
-             background:rgba(7,9,26,.72); }
+  /* === 掌中船长终端：手机形态浮层，占屏约 76%×62%，硬边赛璐璐内容 === */
+  #terminal{ position:fixed; inset:0; z-index:12; display:none; align-items:center; justify-content:center;
+             background:rgba(7,9,26,.48); }
   #terminal.show{ display:flex; }
-  #terminal .card{ width:min(100%,420px); height:min(84dvh,680px); display:flex; flex-direction:column;
-                   background:var(--panel); border:var(--bw) solid var(--line); box-shadow:var(--sh); }
-  #terminal .dlg-head{ flex:0 0 auto; }
-  #terminal .tabs{ flex:0 0 auto; display:flex; gap:var(--s1); margin:0; padding:var(--s2);
-                   border-bottom:var(--bw) solid var(--line); }
-  #terminal .tabs .btn{ flex:1; min-width:0; min-height:44px; padding:0 var(--s1); font-size:var(--fs1); }
-  #terminalBody{ flex:1; min-height:0; overflow-y:auto; padding:var(--s3); }
+  @keyframes termIn{ from{ opacity:0; transform:translateY(20px) scale(.90); } to{ opacity:1; transform:none; } }
+  @keyframes termPageIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
+  #terminal .card{ position:relative; width:min(76vw,296px); height:min(62dvh,520px);
+                   padding:15px 6px 10px; display:flex; flex-direction:column;
+                   background:linear-gradient(155deg,#2b366e,#0d1129 62%);
+                   border:4px solid #060814; border-radius:24px;
+                   box-shadow:0 0 0 2px #3c498f, 6px 10px 0 rgba(6,8,20,.62), 0 16px 36px rgba(4,6,18,.48);
+                   animation:termIn 260ms var(--ease) both; }
+  #terminal .card::before{ content:''; position:absolute; top:6px; left:50%; transform:translateX(-50%);
+                           width:44px; height:4px; border-radius:4px; background:#050713;
+                           box-shadow:0 0 0 1px #46539b; }
+  #terminal .card::after{ content:''; position:absolute; bottom:3px; left:50%; transform:translateX(-50%);
+                          width:74px; height:3px; border-radius:3px; background:rgba(255,246,232,.42); }
+  #terminal .termScreen{ flex:1; min-height:0; display:flex; flex-direction:column;
+                         background:var(--panel); border:2px solid var(--line); border-radius:14px; overflow:hidden; }
+  #terminal .termStatus{ flex:0 0 auto; height:22px; padding:0 8px; display:flex; align-items:center;
+                         justify-content:space-between; background:#141b45; border-bottom:2px solid var(--line);
+                         font-size:10px; color:var(--muted); letter-spacing:.3px; font-variant-numeric:tabular-nums; }
+  #terminal .termStatus .sig{ display:inline-flex; align-items:flex-end; gap:2px; margin-right:5px; }
+  #terminal .termStatus .sig i{ display:block; width:3px; background:var(--cyan); }
+  #terminal .termStatus .bat{ display:inline-block; width:17px; height:8px; border:1px solid var(--muted); padding:1px; }
+  #terminal .termStatus .bat i{ display:block; height:100%; width:84%; background:var(--mint); }
+  #terminal .dlg-head{ flex:0 0 auto; gap:var(--s1); padding:6px var(--s2); min-height:42px;
+                       background:var(--panel2); }
+  #terminal .dlg-head b{ font-size:var(--fs2); }
+  #terminal .dlg-head b span{ color:var(--cyan); font-size:var(--fs1); }
+  #terminal .dlg-head em{ font-size:var(--fs1); }
+  #terminal .dlg-head .btn{ min-height:36px; padding:0 var(--s2); font-size:var(--fs1); box-shadow:2px 2px 0 var(--shadow); }
+  #terminalBody{ flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:var(--s2) var(--s3);
+                 animation:termPageIn 180ms var(--ease) both; }
   #terminalBody h4{ margin:var(--s3) 0 var(--s2); font-size:var(--fs2); color:var(--cyan); letter-spacing:.6px;
-                    border-bottom:var(--bw2) solid var(--line); padding-bottom:var(--s1); }
+                    border-bottom:2px solid var(--line); padding-bottom:3px; }
   #terminalBody h4:first-child{ margin-top:0; }
-  #terminalBody p{ margin:0 0 var(--s2); font-size:var(--fs2); line-height:1.6; color:var(--muted); }
+  #terminalBody p{ margin:0 0 var(--s2); font-size:var(--fs1); line-height:1.55; color:var(--muted); }
   #terminalBody .kv{ display:flex; justify-content:space-between; align-items:center; gap:var(--s2);
-                     padding:var(--s2) 0; border-bottom:2px solid var(--line); font-size:var(--fs2); }
+                     padding:5px 0; border-bottom:2px solid var(--line); font-size:var(--fs2); }
   #terminalBody .kv b{ color:var(--gold); font-variant-numeric:tabular-nums; }
   #terminalBody .kv span{ color:var(--muted); }
-  #terminalBody .tile{ border:var(--bw) solid var(--line); background:var(--panel2);
+  #terminalBody .tile{ border:2px solid var(--line); background:var(--panel2);
                        box-shadow:2px 2px 0 var(--shadow); padding:var(--s2) var(--s3); margin-bottom:var(--s2); }
   #terminalBody .tile.on{ border-color:var(--cyan); }
-  #terminalBody .tile.off{ opacity:.6; border-style:dashed; }
+  #terminalBody .tile.off{ opacity:.62; border-style:dashed; }
   #terminalBody .tile b{ display:block; font-size:var(--fs2); }
   #terminalBody .tile small{ display:block; font-size:var(--fs1); color:var(--muted); margin-top:2px; line-height:1.5; }
   #terminalBody .tile .btn{ margin-top:var(--s2); min-height:44px; width:100%; }
@@ -299,9 +350,36 @@
   #terminalBody .termGrid .btn{ margin:0; width:100%; min-height:44px; padding:0 var(--s2); font-size:var(--fs2); }
   #terminalBody .termGrid .btn:last-child{ grid-column:span 2; }
   #terminalBody .termNote{ margin:var(--s2) 0 0; font-size:var(--fs1); color:var(--dim); line-height:1.5; }
-  #terminal .dlg-foot{ flex:0 0 auto; display:flex; gap:var(--s2); padding:var(--s2);
-                       border-top:var(--bw) solid var(--line); }
-  #terminal .dlg-foot .btn{ flex:1; }
+  #terminalBody .heroCard{ border:2px solid var(--line); background:linear-gradient(135deg,#273178,#1c2458);
+                           box-shadow:3px 3px 0 var(--shadow); padding:var(--s2) var(--s3); margin-bottom:var(--s2); }
+  #terminalBody .heroCard .hTop{ display:flex; justify-content:space-between; align-items:baseline; gap:var(--s2); }
+  #terminalBody .heroCard .hTop b{ font-size:var(--fs3); color:var(--ink); }
+  #terminalBody .heroCard .hTop span{ font-size:var(--fs1); color:var(--cyan); }
+  #terminalBody .heroCard .hNum{ font-size:22px; font-weight:800; color:var(--gold);
+                                 font-variant-numeric:tabular-nums; margin:4px 0 2px; letter-spacing:.5px; }
+  #terminalBody .heroCard small{ display:block; font-size:var(--fs1); color:var(--muted); line-height:1.45; }
+  #terminalBody .appGrid{ display:grid; grid-template-columns:repeat(2,1fr); gap:var(--s2); margin-bottom:var(--s2); }
+  #terminalBody .appGrid .btn{ margin:0; width:100%; min-height:44px; padding:0 var(--s2);
+                               font-size:var(--fs2); text-align:left; }
+  #terminalBody .barMini{ height:7px; background:#0d112c; border:2px solid var(--line); margin:6px 0 2px; }
+  #terminalBody .barMini i{ display:block; height:100%; background:var(--cyan); }
+  #terminalBody .matRow{ display:flex; align-items:center; gap:var(--s2); padding:6px 0;
+                         border-bottom:2px solid var(--line); font-size:var(--fs2); }
+  #terminalBody .matRow .chipBox{ width:22px; height:22px; flex:0 0 auto; border:2px solid var(--line);
+                                  box-shadow:2px 2px 0 var(--shadow); }
+  #terminalBody .matRow .mTxt{ flex:1; min-width:0; }
+  #terminalBody .matRow .mTxt small{ display:block; font-size:var(--fs1); color:var(--dim); }
+  #terminalBody .matRow b{ color:var(--gold); font-variant-numeric:tabular-nums; }
+  #terminalBody .logRow{ display:flex; justify-content:space-between; gap:var(--s2);
+                         padding:4px 0; border-bottom:1px solid rgba(11,12,28,.65);
+                         font-size:var(--fs1); color:var(--muted); }
+  #terminalBody .logRow em{ font-style:normal; color:var(--cyan); font-variant-numeric:tabular-nums; flex:0 0 auto; }
+  #terminal .tabs{ flex:0 0 auto; display:grid; grid-template-columns:repeat(4,1fr); gap:3px;
+                   margin:0; padding:4px 3px 5px; background:#141b45; border-top:2px solid var(--line); }
+  #terminal .tabs .btn{ min-width:0; min-height:44px; padding:0 2px; font-size:var(--fs1);
+                        box-shadow:2px 2px 0 var(--shadow); transition:none; }
+  #terminal .tabs .btn.on{ background:var(--cyan); color:var(--line); }
+  #terminal .dlg-foot{ display:none; }
 
   #warpFlash{ position:fixed; z-index:30; inset:0; background:var(--ink); opacity:0;
               pointer-events:none; transition:opacity var(--d2) cubic-bezier(.4,0,1,1); }
@@ -466,12 +544,21 @@
 <button id="radar" title="星图雷达 · 点击地标自动导航" aria-label="星图雷达，点击地标自动导航"><canvas id="radarCv" width="102" height="102"></canvas></button>
 <div id="stick"><div id="knob"></div><div class="lbl">MOVE</div></div>
 <div id="throttle" aria-label="推进档把">
-  <div class="thHead"><span>推进档位</span><b id="gearTag">0 · 滑行</b></div>
+  <div class="thHead"><span class="thTitle">推进档位</span><b id="gearTag">0 · 滑行</b><span class="thSpd" id="thSpd">00.0</span></div>
+  <div class="thTrack" aria-hidden="true">
+    <i class="thSeg cool"></i><i class="thSeg cool"></i><i class="thSeg mid"></i><i class="thSeg mid"></i>
+    <i class="thSeg mid"></i><i class="thSeg hot"></i><i class="thSeg warp"></i><i class="thSeg warp"></i>
+    <i class="thSlider" id="thSlider"></i>
+  </div>
   <div class="gears">
     <button class="gear on" data-gear="0" aria-label="0 档 滑行">0</button>
-    <button class="gear" data-gear="1" aria-label="1 档 巡航">1</button>
-    <button class="gear" data-gear="2" aria-label="2 档 加速">2</button>
-    <button class="gear" data-gear="3" aria-label="3 档 加力">3</button>
+    <button class="gear" data-gear="1" aria-label="1 档 怠速">1</button>
+    <button class="gear" data-gear="2" aria-label="2 档 巡航">2</button>
+    <button class="gear" data-gear="3" aria-label="3 档 推进">3</button>
+    <button class="gear" data-gear="4" aria-label="4 档 加速">4</button>
+    <button class="gear" data-gear="5" aria-label="5 档 超速">5</button>
+    <button class="gear" data-gear="6" aria-label="6 档 加力">6</button>
+    <button class="gear" data-gear="7" aria-label="7 档 曲速临界">7</button>
   </div>
   <div class="wTrack" title="曲速蓄能"><i id="warpFill"></i></div>
 </div>
@@ -531,7 +618,7 @@
       </ul>
       <p>操作 · 调参</p>
       <ul>
-        <li>手机：左下摇杆转向 / 右下 0–3 档推进杆（点选持续生效，无需长按） / 3 档高速蓄满曲速可跃迁；桌面：WASD + 数字键 0–3 + Shift 临时加力 + 鼠标拖拽</li>
+        <li>手机：左下摇杆转向 / 右下 0–7 八档推进杆（点选持续生效，无需长按） / 7 档高速蓄满曲速可跃迁；桌面：WASD + 数字键 0–7 + Shift 临时加力 + 鼠标拖拽</li>
         <li>靠近「灯塔」空间站时右下出现 <code>停靠</code>：自动对接停机坪、补满能量，船员加速挥手迎接；飞离星港后右下切换为 <code>返航</code>，一键自动导航回港</li>
         <li>航行区半径 <code>240 / 300</code>（巨物，英雄 <code>150 / 190</code>），覆盖全部天体、据点与双向星门；进入外围后星流柔和减速，推摇杆可随时打断返航。天体均有实体碰撞，赫利俄斯恒星日冕会持续灼烧船体</li>
         <li>左下 <code>星图雷达</code> 按相机朝向实时标出 5 大地标，点击标记自动导航前往；顶部 <code>音效</code> 可开关 WebAudio 程序化引擎与交互音（零外部音频）</li>
@@ -646,17 +733,26 @@
 
 <div id="terminal" role="dialog" aria-modal="true" aria-label="船长终端">
   <div class="card">
-    <div class="dlg-head"><b>船长终端 <span id="termLvTag">T-01</span></b><em id="termAreaTag">灯塔星区</em>
-      <button class="btn" id="termClose">收起</button></div>
-    <div class="tabs" role="tablist">
-      <button class="btn on" data-term="home" role="tab">总览</button>
-      <button class="btn" data-term="quest" role="tab">委托</button>
-      <button class="btn" data-term="map" role="tab">星图</button>
-      <button class="btn" data-term="set" role="tab">设置</button>
+    <div class="termScreen">
+      <div class="termStatus"><span id="termClock">12:00</span>
+        <span><span class="sig" aria-hidden="true"><i style="height:3px"></i><i style="height:5px"></i><i style="height:7px"></i><i style="height:9px"></i></span>
+          <span id="termLvTag">T-01</span><span class="bat" aria-hidden="true"><i></i></span></span></div>
+      <div class="dlg-head"><b>船长终端 <span id="termLvTag2">T-01</span></b><em id="termAreaTag">灯塔星区</em>
+        <button class="btn" id="termClose">收起</button></div>
+      <div id="terminalBody" class="ui-scroll"></div>
+      <div class="tabs" role="tablist">
+        <button class="btn on" data-term="home" role="tab">总览</button>
+        <button class="btn" data-term="fleet" role="tab">飞船</button>
+        <button class="btn" data-term="bag" role="tab">背包</button>
+        <button class="btn" data-term="faction" role="tab">阵营</button>
+        <button class="btn" data-term="pilot" role="tab">角色</button>
+        <button class="btn" data-term="quest" role="tab">委托</button>
+        <button class="btn" data-term="map" role="tab">星图</button>
+        <button class="btn" data-term="set" role="tab">设置</button>
+      </div>
+      <div class="dlg-foot"><button class="btn" id="termMapBtn">星图</button>
+        <button class="btn on" id="termLaunch">返回航行</button></div>
     </div>
-    <div id="terminalBody" class="ui-scroll"></div>
-    <div class="dlg-foot"><button class="btn" id="termMapBtn">星图</button>
-      <button class="btn on" id="termLaunch">返回航行</button></div>
   </div>
 </div>
 
@@ -2381,16 +2477,18 @@ stick.addEventListener('pointerdown',e=>{ stickId=e.pointerId; stick.setPointerC
 stick.addEventListener('pointermove',e=>{ if(e.pointerId===stickId) stickMove(e); });
 function stickEnd(e){ if(e.pointerId===stickId){ stickId=null; input.x=input.y=0; knob.style.transform=''; } }
 stick.addEventListener('pointerup',stickEnd); stick.addEventListener('pointercancel',stickEnd);
-// === 换挡杆：点选档位持续生效，无需右手长按；3 档蓄满曲速后可跃迁 ===
-const GEAR_NAMES=['滑行','巡航','加速','加力'];
-const GEAR_SPD=[0,8.5,15.5,24];
-let gear=0, warpCharge=0, warpReadyTimer=0, lastGearUI='';
+// === 8 档物理档把：点选持续生效，7 档蓄满曲速后可跃迁 ===
+const GEAR_NAMES=['滑行','怠速','巡航','推进','加速','超速','加力','曲速临界'];
+const GEAR_SPD=[0,3.2,6.0,9.5,13.5,18.0,23.0,29.0];
+const GEAR_MAX=GEAR_NAMES.length-1;
+let gear=0, warpCharge=0, warpReadyTimer=0, lastGearUI='', lastSpdTxt='';
 const throttleEl=document.getElementById('throttle'), boostBtn=throttleEl;
 const gearBtns=[...throttleEl.querySelectorAll('.gear')];
 const gearTagEl=document.getElementById('gearTag'), warpFillEl=document.getElementById('warpFill');
+const thSliderEl=document.getElementById('thSlider'), thSpdEl=document.getElementById('thSpd');
 const warpJumpBtn=document.getElementById('warpJump');
 function setGear(g){
-  g=Math.max(0,Math.min(3,g|0));
+  g=Math.max(0,Math.min(GEAR_MAX,g|0));
   if(g===gear) return;
   gear=g; audioInit(); if(g>0) sfx.boost(); else sfx.click();
   syncGearUI();
@@ -2403,17 +2501,20 @@ warpJumpBtn.addEventListener('click',e=>{
 function syncGearUI(){
   const ready=warpCharge>=1&&!warping&&!combatActive&&dockTimer<=0&&returnTimer<=0;
   const key=gear+'|'+Math.round(warpCharge*20)+'|'+(ready?1:0);
-  if(key===lastGearUI) return; lastGearUI=key;
-  gearBtns.forEach(b=>b.classList.toggle('on',+b.dataset.gear===gear));
-  gearTagEl.textContent=gear+' · '+GEAR_NAMES[gear];
-  warpFillEl.style.width=Math.round(warpCharge*100)+'%';
-  warpJumpBtn.classList.toggle('show',ready);
+  if(key!==lastGearUI){
+    lastGearUI=key;
+    gearBtns.forEach(b=>b.classList.toggle('on',+b.dataset.gear===gear));
+    gearTagEl.textContent=gear+' · '+GEAR_NAMES[gear];
+    throttleEl.classList.toggle('warp',gear>=7);
+    thSliderEl.style.left='calc(7px + (100% - 14px) * '+(gear/GEAR_MAX)+')';
+    warpFillEl.style.width=Math.round(warpCharge*100)+'%';
+    warpJumpBtn.classList.toggle('show',ready);
+  }
+  const txt=(speed>=10?speed.toFixed(1):('0'+speed.toFixed(1))).padStart(4,'0');
+  if(txt!==lastSpdTxt){ lastSpdTxt=txt; thSpdEl.textContent=txt; }
 }
 addEventListener('keydown',e=>{
-  if(e.code==='Digit0') setGear(0);
-  else if(e.code==='Digit1') setGear(1);
-  else if(e.code==='Digit2') setGear(2);
-  else if(e.code==='Digit3') setGear(3);
+  if(/^Digit[0-7]$/.test(e.code)) setGear(+e.code.slice(5));
 });
 
 // === 轻量停靠交互：靠近空间站自动出现「停靠」，自动对齐停机坪并补给 ===
@@ -2735,6 +2836,7 @@ function startWarp(target){
   // 星门办手续：固定通关费，余额不足记账，后续收入自动抵扣，避免新手卡死
   const paid=Math.min(credits,GATE_FEE), debt=GATE_FEE-paid;
   credits-=paid; gateDebt+=debt;
+  stats.warps++; capLog('星门跃迁 · '+(debt>0?'记账 '+debt+' CR':'-'+GATE_FEE+' CR'));
   if(!visited.includes(target)) visited.push(target);
   saveProgress();
   warping=true; sfx.warp(); closeMap(); syncMapUI();
@@ -2888,6 +2990,12 @@ let credits=0, fireLvl=0, salvoLvl=0, fuel=100, tradePermit=0;
 let gateDebt=0, visited=['lighthouse'], radarPin=false, statusPin=false, walletPin=false;
 const GATE_FEE=100;
 let rep={federation:0,guild:0,front:0};
+let stats={warps:0,kills:0,earned:0,dist:0};
+const shipLog=[];
+function capLog(msg){
+  const d=new Date(), t=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+  shipLog.unshift({t,m:msg}); if(shipLog.length>24) shipLog.pop();
+}
 function maxShopTier(){
   if(tradePermit) return rep.federation>=3?3:2;
   return sectorId==='helios'?1:0;
@@ -2909,6 +3017,7 @@ try{
     statusPin=!!sv.statusPin; walletPin=!!sv.walletPin;
     if(Array.isArray(sv.visited)&&sv.visited.length) visited=sv.visited.filter(x=>SECTORS[x]);
     if(sv.rep) for(const k of ['federation','guild','front']) rep[k]=Math.max(0,sv.rep[k]|0);
+    if(sv.stats) for(const k of ['warps','kills','earned','dist']) stats[k]=Math.max(0,+sv.stats[k]||0);
     if(Array.isArray(sv.quests)) sv.quests.forEach((q,i)=>{
       if(outpostState[i]&&[0,1,2].includes(q)) outpostState[i].quest=q;
     });
@@ -2930,7 +3039,7 @@ function saveProgress(){
   const cur=activeShip(); if(cur) cur.hp=Math.ceil(hull);
   try{ localStorage.setItem('pico_voyager_save',JSON.stringify({
     credits,fireLvl,salvoLvl,fuel,tradePermit,gateDebt,visited,radarPin,statusPin,walletPin,
-    rep,quests:outpostState.map(o=>o.quest),fleet,activeShipId
+    rep,stats,quests:outpostState.map(o=>o.quest),fleet,activeShipId
   })); }catch(e){}
 }
 function syncShipVitals(keepRatio=true){
@@ -3066,9 +3175,9 @@ function completeOutpost(idx){
   const o=OUTPOSTS[idx], st=outpostState[idx];
   st.cleared=true; st.cd=80;
   let reward=0;
-  if(st.quest===1){ st.quest=2; reward=o.reward; credits+=reward;
+  if(st.quest===1){ st.quest=2; reward=o.reward; credits+=reward; stats.earned+=reward;
     rep.federation++; if(o.sector==='helios') rep.guild++; else rep.front++;
-    saveProgress(); }
+    capLog('委托交付 · '+o.quest+' +'+reward+' CR'); saveProgress(); }
   endCombat(true); sfx.dock();
   showToast(reward>0?('据点已肃清 · 委托交付 +'+reward+' CR'):('据点已肃清 · 回港接取委托可获 '+o.reward+' CR'));
 }
@@ -3119,7 +3228,7 @@ function spawnOre(pos){
 }
 function killEnemy(i){
   const e=enemies[i];
-  e.alive=false; spawnDebris(e.pos); spawnWreck(e.pos,ENEMY_VISUAL(e)); spawnRing(e.pos); spawnOre(e.pos);
+  e.alive=false; stats.kills++; spawnDebris(e.pos); spawnWreck(e.pos,ENEMY_VISUAL(e)); spawnRing(e.pos); spawnOre(e.pos);
   camShake=Math.min(1.4,camShake+.35);
   if(e.role==='core') for(let k=0;k<2;k++){
     const o=ores.find(x=>!x.alive); if(!o) break;
@@ -3248,7 +3357,8 @@ function updateDrones(dt,t){
     cvDir.subVectors(dest,d.pos); const dist=cvDir.length();
     if(dist<2.2){
       if(d.phase==='back'){
-        credits+=d.cr; for(let k=0;k<3;k++) matCount[k]+=d.mats[k]; saveProgress(); syncHUD();
+        credits+=d.cr; stats.earned+=d.cr; capLog('运输舰返港 · +'+d.cr+' CR');
+        for(let k=0;k<3;k++) matCount[k]+=d.mats[k]; saveProgress(); syncHUD();
         floatText('运输 +'+d.cr+' CR',d.pos,'core');
         showToast('运输舰返港 · 交付 '+d.cr+' CR');
         d.alive=false; m.visible=false; return;
@@ -3718,7 +3828,7 @@ function updateLootFx(dt,t){
     if(d<2.4){
       o.alive=false;
       const m=MATS[o.type];
-      credits+=m.cr; matCount[o.type]++; saveProgress();
+      credits+=m.cr; stats.earned+=m.cr; matCount[o.type]++; saveProgress();
       floatText('+'+m.cr+' CR',o.pos,m.cls); showLootFeed(m); sfx.pick();
       continue;
     }
@@ -4076,8 +4186,10 @@ function animate(){
   if(mag>.01){ ix/=Math.hypot(ix,iy); iy/=Math.hypot(ix,iy); }
   if(dockCelebrate>0){ dockCelebrate-=dt; if(dockCelebrate<=0) docked=false; }
   const hst=shipStats(), H=hst.handling;
-  const boostHeld=gear===3||input.boost||keys.ShiftLeft||keys.ShiftRight;
-  const throttle=mag>.01&&(gear>0||boostHeld);
+  const forceBoost=input.boost||keys.ShiftLeft||keys.ShiftRight;
+  const effGear=forceBoost?GEAR_MAX:gear;
+  const boostHeld=effGear>=6;
+  const throttle=mag>.01&&effGear>0;
   if(throttle) engineSpool=Math.min(1,engineSpool+dt/H.spool);
   else engineSpool=Math.max(0,engineSpool-dt/(H.spool*.55));
   const spoolReady=engineSpool>=H.boostReq;
@@ -4088,7 +4200,7 @@ function animate(){
   fwd.set(-Math.sin(camYaw),0,-Math.cos(camYaw));
   right.set(Math.cos(camYaw),0,-Math.sin(camYaw));
   move.set(0,0,0).addScaledVector(fwd,iy*mag).addScaledVector(right,ix*mag);
-  const maxSpd=GEAR_SPD[boostHeld?3:gear]*hst.speedMul;
+  const maxSpd=GEAR_SPD[effGear]*hst.speedMul;
   const autoPilot=dockTimer>0||returnTimer>0||navActive;
   if(autoPilot){
     shipVel.set(0,0,0); speed=0;
@@ -4108,7 +4220,7 @@ function animate(){
   }
   const warpNeed=18*hst.speedMul, sh=activeShip();
   const nTh=(sh.slots||[]).filter(k=>k==='thruster').length;
-  if(gear===3&&boosting&&speed>warpNeed&&!combatActive){
+  if(effGear>=GEAR_MAX&&boosting&&speed>warpNeed&&!combatActive){
     warpCharge=Math.min(1,warpCharge+dt*(.30+.10*nTh+.05*SHIP_TYPES[sh.type].tier));
     if(warpCharge>=1) warpReadyTimer=2.2;
   }else{
@@ -4146,6 +4258,7 @@ function animate(){
     }
   }
   shipPos.addScaledVector(shipVel,dt);
+  stats.dist+=shipVel.length()*dt;
   shipPos.y=PLAY_Y; shipVel.y=0;
   let dh=Math.hypot(shipPos.x,shipPos.z);
   const edgeBand=HARD_LIMIT-SOFT_LIMIT;
@@ -4319,32 +4432,104 @@ function syncTermHud(){
   document.body.classList.toggle('status-pin',!!statusPin);
   document.body.classList.toggle('wallet-pin',!!walletPin);
 }
+const TERM_TABS={home:'总览',fleet:'飞船',bag:'背包',faction:'阵营',pilot:'角色',quest:'委托',map:'星图',set:'设置'};
+const MAT_INFO=[
+  {n:'合金碎片',cr:8, col:'#FFD45E', use:'舰体修补 / 基础改装件'},
+  {n:'能量晶核',cr:25,col:'#7CF0D0', use:'武器充能 / 护盾电容'},
+  {n:'星尘矿',  cr:50,col:'#3CE6F5', use:'高阶调教 / 相位科技'}
+];
+function repState(v){ return v>=5?'盟友':(v>=3?'友好':(v>=1?'接触':'中立')); }
+function termBar(pct,col){ return '<div class="barMini"><i style="width:'+Math.max(0,Math.min(100,Math.round(pct)))+'%'+(col?';background:'+col:'')+'"></i></div>'; }
+function termLogs(n){
+  if(!shipLog.length) return '<p class="termNote">暂无航行记录，跃迁或交付委托后将自动写入。</p>';
+  return shipLog.slice(0,n).map(l=>'<div class="logRow"><span>'+l.m+'</span><em>'+l.t+'</em></div>').join('');
+}
 function renderTerminal(){
-  const lv=termLevel();
+  const lv=termLevel(), st=shipStats(), T=SHIP_TYPES[activeShip().type], sh=activeShip();
+  const now=new Date();
+  document.getElementById('termClock').textContent=('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
   document.getElementById('termLvTag').textContent='T-0'+lv;
+  document.getElementById('termLvTag2').textContent='T-0'+lv;
   document.getElementById('termAreaTag').textContent=SECTORS[sectorId].name;
   document.getElementById('termMapBtn').disabled=lv<2;
   termEl.querySelectorAll('.tabs .btn').forEach(b=>{
     const k=b.dataset.term, locked=(k==='map'&&lv<2);
     b.disabled=locked; b.classList.toggle('on',k===termTab);
-    b.textContent=locked?'星图 锁':({home:'总览',quest:'委托',map:'星图',set:'设置'}[k]);
+    b.textContent=locked?'星图 锁':TERM_TABS[k];
   });
   let html='';
   if(termTab==='home'){
-    const st=shipStats(), T=SHIP_TYPES[activeShip().type];
-    html+='<h4>电子钱包 · 信用积分</h4>'
-      +'<div class="kv"><span>CR 余额</span><b>'+credits.toLocaleString('en-US')+'</b></div>'
-      +'<div class="kv"><span>星门通关欠费</span><b>'+(gateDebt>0?gateDebt+' CR':'无')+'</b></div>'
-      +'<div class="kv"><span>材料背包</span><b>合金 '+matCount[0]+' · 晶核 '+matCount[1]+' · 星尘 '+matCount[2]+'</b></div>'
+    html='<div class="heroCard"><div class="hTop"><b>电子信用钱包</b><span>CR · 实时结算</span></div>'
+      +'<div class="hNum">'+credits.toLocaleString('en-US')+' CR</div>'
+      +'<small>'+(gateDebt>0?'星门欠费 '+gateDebt+' CR · 后续收入自动抵扣':'账户正常 · 单次星门手续费 '+GATE_FEE+' CR')+'</small></div>'
       +'<h4>当前星域</h4><div class="tile on"><b>'+SECTORS[sectorId].name+'</b><small>'+SECTORS[sectorId].desc+'</small></div>'
-      +'<h4>飞船状态 · '+T.n+'</h4>'
-      +'<div class="kv"><span>船体 / 护盾</span><b>'+Math.ceil(hull)+'/'+maxHull+' · '+Math.ceil(shield)+'</b></div>'
+      +'<h4>快捷功能</h4><div class="appGrid">'
+      +'<button class="btn" data-nav="fleet">飞船状态</button><button class="btn" data-nav="bag">材料背包</button>'
+      +'<button class="btn" data-nav="faction">阵营资料</button><button class="btn" data-nav="pilot">角色档案</button></div>'
+      +'<h4>终端日志</h4>'+termLogs(5);
+  }else if(termTab==='fleet'){
+    const cnt={}; (sh.slots||[]).forEach(k=>{ cnt[k]=(cnt[k]||0)+1; });
+    const modTxt=Object.keys(cnt).map(k=>MODULES[k].n+' ×'+cnt[k]).join(' / ')||'无挂载';
+    const wpTxt=st.weapons.map(w=>WEAPON_DEF[w.type].n).join(' + ')||'无武装';
+    html='<div class="heroCard"><div class="hTop"><b>'+T.n+'</b><span>'+T.org+'</span></div>'
+      +'<small>'+T.desc+' · 等级 T'+T.tier+'</small>'
+      +termBar(hull/maxHull*100,'var(--hp)')+'</div>'
+      +'<h4>舰船遥测</h4>'
+      +'<div class="kv"><span>船体 / 护盾</span><b>'+Math.ceil(hull)+'/'+maxHull+' · '+Math.ceil(shield)+'/'+st.shieldMax+'</b></div>'
       +'<div class="kv"><span>能量 / 燃料</span><b>'+Math.round(energy*100)+'% · '+Math.ceil(fuel)+'%</b></div>'
-      +'<div class="kv"><span>推进档位 / 曲速蓄能</span><b>'+gear+' · '+GEAR_NAMES[gear]+' / '+Math.round(warpCharge*100)+'%</b></div>'
-      +'<div class="kv"><span>功耗 / 槽位</span><b>'+st.powerUsed+'/'+st.powerMax+' · '+activeShip().slots.length+' 槽</b></div>'
-      +'<div class="kv"><span>终端等级</span><b>T-0'+lv+' / '+termLevelName(lv)+'</b></div>';
+      +'<div class="kv"><span>当前速度 / 制动</span><b>'+speed.toFixed(1)+' u/s · '+brakeDist.toFixed(1)+' u</b></div>'
+      +'<div class="kv"><span>质量 / 引擎预热</span><b>'+st.handling.mass.toFixed(2)+' t · '+st.handling.spool.toFixed(2)+' s</b></div>'
+      +'<h4>推进与曲速</h4>'
+      +'<div class="kv"><span>当前档位</span><b>'+gear+' / '+GEAR_MAX+' · '+GEAR_NAMES[gear]+'</b></div>'
+      +'<div class="kv"><span>曲速蓄能</span><b>'+Math.round(warpCharge*100)+'%</b></div>'
+      +termBar(warpCharge*100,'var(--cyan)')
+      +'<p class="termNote">7 档「曲速临界」高速持续航行可蓄满曲速，消耗 '+GATE_FEE+' CR 跃迁至已点亮星域。</p>'
+      +'<h4>武装与挂载</h4>'
+      +'<div class="kv"><span>武器</span><b>'+wpTxt+'</b></div>'
+      +'<div class="kv"><span>模块</span><b>'+modTxt+'</b></div>'
+      +'<div class="kv"><span>功耗 / 槽位</span><b>'+st.powerUsed+'/'+st.powerMax+' · '+(sh.slots||[]).length+' 槽</b></div>'
+      +'<div class="kv"><span>火控 / 引擎调教</span><b>'+(sh.tune.rate>=0?'+':'')+sh.tune.rate+' / '+(sh.tune.thrust>=0?'+':'')+sh.tune.thrust+'</b></div>';
+  }else if(termTab==='bag'){
+    html='<h4>货舱 · 材料清单</h4>';
+    MAT_INFO.forEach((m,i)=>{
+      html+='<div class="matRow"><span class="chipBox" style="background:'+m.col+'"></span>'
+        +'<span class="mTxt"><b>'+m.n+'</b><small>'+m.use+' · 估值 '+m.cr+' CR</small></span>'
+        +'<b>×'+matCount[i]+'</b></div>';
+    });
+    const nCa=(sh.slots||[]).filter(k=>k==='cargo').length;
+    html+='<h4>货舱与结算</h4>'
+      +'<div class="kv"><span>牵引货舱模块</span><b>'+nCa+' 个 · 吸取 '+st.pickupRange.toFixed(1)+' u</b></div>'
+      +'<div class="kv"><span>CR 余额 / 欠费</span><b>'+credits.toLocaleString('en-US')+' / '+(gateDebt>0?gateDebt:'0')+'</b></div>'
+      +'<div class="kv"><span>库存估值</span><b>'+matCount.reduce((a,v,i)=>a+v*MAT_INFO[i].cr,0)+' CR</b></div>'
+      +'<h4>电子流水</h4>'+termLogs(6);
+  }else if(termTab==='faction'){
+    html='<h4>阵营资料 · 已知 '+FACTIONS.length+' 个</h4>';
+    FACTIONS.forEach(f=>{
+      const val=f.id==='voidkin'?(tradePermit?1:0):(rep[f.id]||0);
+      const rel=f.id==='voidkin'?(tradePermit?'已接入':'未接触'):repState(val);
+      html+='<div class="tile '+(val>0?'on':'')+'"><b>'+f.n+'</b><small>'+f.stance+' · '+f.zone+'</small>'
+        +'<small>'+f.desc+'</small>'
+        +'<div class="kv"><span>关系 / 声望</span><b>'+rel+' · '+val+'</b></div>'
+        +termBar(val/6*100,'var(--mint)')+'</div>';
+    });
+    html+='<h4>贸易权限</h4>'
+      +'<div class="kv"><span>当前货架等级</span><b>T'+maxShopTier()+'</b></div>'
+      +'<p class="termNote">'+(lockReason(3)||'全星域货架已开放。')+'</p>';
+  }else if(termTab==='pilot'){
+    html='<div class="heroCard"><div class="hTop"><b>船长 · PICO-07</b><span>边境自由航线</span></div>'
+      +'<small>出身 '+CLUSTERS.broken.n+' · 现驻 '+SECTORS[sectorId].name+'</small></div>'
+      +'<h4>身份与权限</h4>'
+      +'<div class="kv"><span>终端等级</span><b>T-0'+lv+' · '+termLevelName(lv)+'</b></div>'
+      +'<div class="kv"><span>商队准入</span><b>'+(tradePermit?'已获子午商队许可':'未办理')+'</b></div>'
+      +'<div class="kv"><span>联邦 / 工会 / 阵线</span><b>'+rep.federation+' / '+rep.guild+' / '+rep.front+'</b></div>'
+      +'<h4>航行记录</h4>'
+      +'<div class="kv"><span>星门跃迁</span><b>'+stats.warps+' 次</b></div>'
+      +'<div class="kv"><span>击毁敌机</span><b>'+stats.kills+' 艘</b></div>'
+      +'<div class="kv"><span>累计收入</span><b>'+stats.earned.toLocaleString('en-US')+' CR</b></div>'
+      +'<div class="kv"><span>航行里程</span><b>'+Math.round(stats.dist)+' u</b></div>'
+      +'<h4>终端日志</h4>'+termLogs(8);
   }else if(termTab==='quest'){
-    html+='<h4>委托清单 · '+SECTORS[sectorId].name+'</h4>';
+    html='<h4>委托清单 · '+SECTORS[sectorId].name+'</h4>';
     const list=OUTPOSTS.filter(o=>o.sector===sectorId);
     if(!list.length) html+='<p>本星域暂无巡逻委托，穿越星门探索其他星域。</p>';
     list.forEach(o=>{
@@ -4355,7 +4540,7 @@ function renderTerminal(){
     });
     html+='<p>接取后靠近据点自动进入警报态，肃清返回即可交付。</p>';
   }else if(termTab==='map'){
-    html+='<h4>星域网络 · 已点亮 '+visited.length+'/'+Object.keys(SECTORS).length+'</h4>';
+    html='<h4>星域网络 · 已点亮 '+visited.length+'/'+Object.keys(SECTORS).length+'</h4>';
     Object.keys(SECTORS).forEach(k=>{
       const s=SECTORS[k], on=visited.includes(k), cur=k===sectorId;
       html+='<div class="tile '+(on?'on':'off')+'"><b>'+(on?s.name:'未知星域 · 未接入')+'</b><small>'
@@ -4387,6 +4572,10 @@ function renderTerminal(){
       +(lv>=3?'高阶权限已接入。':'联邦声望 3 且点亮 2 个星域后解锁。')+'</small></div>';
   }
   termBody.innerHTML=html;
+  termBody.style.animation='none'; void termBody.offsetWidth; termBody.style.animation='';
+  termBody.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>{
+    sfx.click(); termTab=b.dataset.nav; renderTerminal();
+  }));
   termBody.querySelectorAll('[data-accept]').forEach(b=>b.addEventListener('click',()=>{
     const i=+b.dataset.accept;
     outpostState[i].quest=1; saveProgress(); sfx.pick();
