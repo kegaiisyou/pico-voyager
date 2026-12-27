@@ -195,9 +195,12 @@
         background:var(--panel2); box-shadow:2px 2px 0 var(--shadow);
         transition:transform var(--d1) var(--ease),border-color var(--d1) var(--ease),background-color var(--d1) var(--ease); }
   #portPanel .item:hover,#hangarPanel .item:hover{ background:var(--panel3); border-color:var(--cyan); }
-  #hangarPanel .item.sel,#hangarPanel .item.cur,#portPanel .item.done{ border-color:var(--cyan); background:var(--panel3); }
-  #hangarPanel .item.sel::before,#hangarPanel .item.cur::before,#portPanel .item.done::before{
+  #hangarPanel .item.sel,#portPanel .item.done{ border-color:var(--cyan); background:var(--panel3); }
+  #hangarPanel .item.sel::before,#portPanel .item.done::before{
         content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--cyan); }
+  /* 当前操控舰用金色区分，避免与单选青色高亮混淆成「多选」 */
+  #hangarPanel .item.cur{ border-color:var(--gold); background:var(--panel3); }
+  #hangarPanel .item.cur::before{ content:''; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--gold); }
   #portPanel .item .txt,#hangarPanel .item .txt{ flex:1; min-width:0; }
   #portPanel .item b,#hangarPanel .item b{ display:block; font-size:var(--fs2); font-weight:700; line-height:1.4; }
   #portPanel .item small,#hangarPanel .item small{ display:block; font-size:var(--fs1); color:var(--muted);
@@ -237,6 +240,47 @@
   #hangarPanel .tuneRow span{ flex:0 0 100px; color:var(--muted); }
   #hangarPanel .tuneRow input{ flex:1; accent-color:var(--cyan); height:36px; }
   #hangarPanel .tuneRow b{ flex:0 0 36px; text-align:right; color:var(--cyan); font-size:var(--fsn); font-variant-numeric:tabular-nums; }
+
+  /* === 船长终端：默认收起区域与雷达，按需从终端设置常显 === */
+  body.compact #brand,body.compact #caption,body.compact #radar{ display:none; }
+  body.compact.brand-pin #brand{ display:block; }
+  body.compact.radar-pin #radar{ display:block; }
+  #termBtn{ position:fixed; z-index:6; left:calc(var(--safe-l) + var(--s4) + var(--s2));
+            bottom:calc(var(--safe-b) + 302px); width:88px; min-height:44px;
+            border:var(--bw) solid var(--line); background:var(--panel3); color:var(--ink);
+            font:inherit; font-size:var(--fs2); font-weight:800; letter-spacing:.5px;
+            box-shadow:var(--sh); cursor:pointer; touch-action:none; }
+  #termBtn::after{ content:''; display:inline-block; width:7px; height:7px; margin-left:6px;
+                   background:var(--cyan); box-shadow:0 0 0 2px var(--line); }
+  #termBtn:active{ transform:translate(2px,2px); box-shadow:1px 1px 0 var(--shadow); }
+  #terminal{ position:fixed; inset:0; z-index:12; display:none; align-items:flex-end; justify-content:center;
+             background:rgba(7,9,26,.72); }
+  #terminal.show{ display:flex; }
+  #terminal .card{ width:min(100%,420px); height:min(84dvh,680px); display:flex; flex-direction:column;
+                   background:var(--panel); border:var(--bw) solid var(--line); box-shadow:var(--sh); }
+  #terminal .dlg-head{ flex:0 0 auto; }
+  #terminal .tabs{ flex:0 0 auto; display:flex; gap:var(--s1); margin:0; padding:var(--s2);
+                   border-bottom:var(--bw) solid var(--line); }
+  #terminal .tabs .btn{ flex:1; min-width:0; min-height:44px; padding:0 var(--s1); font-size:var(--fs1); }
+  #terminalBody{ flex:1; min-height:0; overflow-y:auto; padding:var(--s3); }
+  #terminalBody h4{ margin:var(--s3) 0 var(--s2); font-size:var(--fs2); color:var(--cyan); letter-spacing:.6px;
+                    border-bottom:var(--bw2) solid var(--line); padding-bottom:var(--s1); }
+  #terminalBody h4:first-child{ margin-top:0; }
+  #terminalBody p{ margin:0 0 var(--s2); font-size:var(--fs2); line-height:1.6; color:var(--muted); }
+  #terminalBody .kv{ display:flex; justify-content:space-between; align-items:center; gap:var(--s2);
+                     padding:var(--s2) 0; border-bottom:2px solid var(--line); font-size:var(--fs2); }
+  #terminalBody .kv b{ color:var(--gold); font-variant-numeric:tabular-nums; }
+  #terminalBody .kv span{ color:var(--muted); }
+  #terminalBody .tile{ border:var(--bw) solid var(--line); background:var(--panel2);
+                       box-shadow:2px 2px 0 var(--shadow); padding:var(--s2) var(--s3); margin-bottom:var(--s2); }
+  #terminalBody .tile.on{ border-color:var(--cyan); }
+  #terminalBody .tile.off{ opacity:.6; border-style:dashed; }
+  #terminalBody .tile b{ display:block; font-size:var(--fs2); }
+  #terminalBody .tile small{ display:block; font-size:var(--fs1); color:var(--muted); margin-top:2px; line-height:1.5; }
+  #terminalBody .tile .btn{ margin-top:var(--s2); min-height:44px; width:100%; }
+  #terminal .dlg-foot{ flex:0 0 auto; display:flex; gap:var(--s2); padding:var(--s2);
+                       border-top:var(--bw) solid var(--line); }
+  #terminal .dlg-foot .btn{ flex:1; }
 
   #warpFlash{ position:fixed; z-index:30; inset:0; background:var(--ink); opacity:0;
               pointer-events:none; transition:opacity var(--d2) cubic-bezier(.4,0,1,1); }
@@ -401,6 +445,7 @@
 <button id="radar" title="星图雷达 · 点击地标自动导航" aria-label="星图雷达，点击地标自动导航"><canvas id="radarCv" width="102" height="102"></canvas></button>
 <div id="stick"><div id="knob"></div><div class="lbl">MOVE</div></div>
 <button id="boost">BOOST<small>推进</small></button>
+<button id="termBtn" aria-label="打开船长终端">终端</button>
 <button id="dock">停靠<small>补给</small></button>
 <button id="returnBtn">返航<small>星港</small></button>
 <div id="edgeWarn"></div>
@@ -565,6 +610,22 @@
     <div class="ui-scroll" id="hangarBody"></div>
     <div class="dlg-foot"><button class="btn" id="carrierWarp">母舰跃迁</button>
       <button class="btn on" id="hangarLaunch">出航</button></div>
+  </div>
+</div>
+
+<div id="terminal" role="dialog" aria-modal="true" aria-label="船长终端">
+  <div class="card">
+    <div class="dlg-head"><b>船长终端 <span id="termLvTag">T-01</span></b><em id="termAreaTag">灯塔星区</em>
+      <button class="btn" id="termClose">收起</button></div>
+    <div class="tabs" role="tablist">
+      <button class="btn on" data-term="home" role="tab">总览</button>
+      <button class="btn" data-term="quest" role="tab">委托</button>
+      <button class="btn" data-term="map" role="tab">星图</button>
+      <button class="btn" data-term="set" role="tab">设置</button>
+    </div>
+    <div id="terminalBody" class="ui-scroll"></div>
+    <div class="dlg-foot"><button class="btn" id="termMapBtn">星图</button>
+      <button class="btn on" id="termLaunch">返回航行</button></div>
   </div>
 </div>
 
@@ -902,7 +963,7 @@ let pulsar, skySun, skyNebula;
 buildSky();
 
 // === 赛璐璐体素星球 ===
-const PLANET_POS = new THREE.Vector3(-19,-2,-24); let PLANET_R = 6.4;
+const PLANET_POS = new THREE.Vector3(-42,-18,-62); let PLANET_R = 7.2;
 function buildPlanet(){
   planetGroup = new THREE.Group(); planetGroup.position.copy(PLANET_POS); world.add(planetGroup);
   const cells=[];
@@ -1073,7 +1134,7 @@ function buildPlanetEngineering(){
 }
 
 // === 气态巨行星「赫利俄斯」：硬边条纹带 + 风暴眼 + 双层行星环 + 双卫星 ===
-const GIANT_POS=new THREE.Vector3(-54,20,-80), GIANT_R=12.5;
+const GIANT_POS=new THREE.Vector3(-118,42,-176), GIANT_R=12.5;
 let giantGroup, giantRing;
 function buildGasGiant(){
   giantGroup=new THREE.Group(); giantGroup.position.copy(GIANT_POS); world.add(giantGroup);
@@ -1130,7 +1191,7 @@ function buildGasGiant(){
 }
 
 // === 熔岩行星「赤炉」：暗岩壳 + 发光熔岩裂隙 + 破碎环 ===
-const LAVA_POS=new THREE.Vector3(58,-16,-92), LAVA_R=7.2;
+const LAVA_POS=new THREE.Vector3(126,-34,-182), LAVA_R=7.2;
 let lavaGroup;
 function buildLavaPlanet(){
   lavaGroup=new THREE.Group(); lavaGroup.position.copy(LAVA_POS); world.add(lavaGroup);
@@ -1203,7 +1264,10 @@ function addCrew(builder,x,y,z,suitColor,facing){
 }
 
 // === 「灯塔」空间站 ===
-const STATION_POS = new THREE.Vector3(5,2,-15); let STATION_SCALE = 0.68;
+// 交互平面锁定为 XZ (y=0)：玩家/敌机/港口/停机坪/据点/星门/掉落全部运行于此平面
+// 远景高低差天体仅作背景视觉层，不参与碰撞与交互
+const PLAY_Y = 0;
+const STATION_POS = new THREE.Vector3(5,0,-15); let STATION_SCALE = 0.68;
 function buildStation(){
   stationGroup=new THREE.Group(); stationGroup.position.copy(STATION_POS);
   stationGroup.scale.setScalar(STATION_SCALE); world.add(stationGroup);
@@ -1272,57 +1336,58 @@ function buildStation(){
 
   crewGroup=new THREE.Group(); stationGroup.add(crewGroup);
   crewMembers=[
-    addCrew(crewGroup,-6.6,-.72,9.6,P.accent,3.28),
-    addCrew(crewGroup,-0.2,-.72,9.6,P.hull,3.00),
-    addCrew(crewGroup,-3.4,-.72,4.8,P.glow,3.14)
+    addCrew(crewGroup,PAD_CX-2.8,PAD_DY-.72,PAD_CZ+2.6,P.accent,3.28),
+    addCrew(crewGroup,PAD_CX+2.8,PAD_DY-.72,PAD_CZ+2.6,P.hull,3.00),
+    addCrew(crewGroup,PAD_CX,PAD_DY-.72,PAD_CZ-4.4,P.glow,3.14)
   ];
 }
 
-// === 升级版停机坪：警示框 / H 停机标 / 四角呼吸灯 / 折叠机械臂 / 补给光柱 ===
+// === 放大外移停机坪：远离空间站主体防穿模，停靠点与交互平面 y=0 对齐 ===
+const PAD_CX=-5.0, PAD_CZ=12.4, PAD_DY=-.6;
 let padGroup, padLights=[], padArms=[], padBeam;
 function buildPad(){
-  padGroup=new THREE.Group(); stationGroup.add(padGroup);
-  const cx=-3.4, cz=8.0;
+  padGroup=new THREE.Group(); padGroup.position.y=PAD_DY; stationGroup.add(padGroup);
+  const cx=PAD_CX, cz=PAD_CZ;
   const b=new VoxelBuilder();
-  b.add(cx,-1.1,cz,8.6,.5,8.6,P.dark);
-  b.add(cx,-.82,cz,7.9,.12,7.9,P.metal,{tier:'detail'});
+  b.add(cx,-1.1,cz,12.6,.5,12.6,P.dark);
+  b.add(cx,-.82,cz,11.7,.12,11.7,P.metal,{tier:'detail'});
   // 黄黑警示条纹边框（交替色块）
-  for(let i=0;i<8;i++){
-    const off=-3.5+i, col=i%2===0?P.warn:P.dark;
-    b.add(cx+off,-.74,cz-4.0,.95,.08,.38,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
-    b.add(cx+off,-.74,cz+4.0,.95,.08,.38,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
-    b.add(cx-4.0,-.74,cz+off,.38,.08,.95,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
-    b.add(cx+4.0,-.74,cz+off,.38,.08,.95,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
+  for(let i=0;i<12;i++){
+    const off=-5.5+i, col=i%2===0?P.warn:P.dark;
+    b.add(cx+off,-.74,cz-5.85,.95,.08,.38,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
+    b.add(cx+off,-.74,cz+5.85,.95,.08,.38,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
+    b.add(cx-5.85,-.74,cz+off,.38,.08,.95,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
+    b.add(cx+5.85,-.74,cz+off,.38,.08,.95,col,{emissive:i%2===0?P.warn:0,emissiveIntensity:.28,tier:'detail'});
   }
   // 中央 H 停机标（青色发光）
-  b.add(cx-1.05,-.73,cz,.38,.06,2.5,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
-  b.add(cx+1.05,-.73,cz,.38,.06,2.5,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
-  b.add(cx,-.73,cz,.38,.06,2.1,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
+  b.add(cx-1.55,-.73,cz,.52,.06,3.7,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
+  b.add(cx+1.55,-.73,cz,.52,.06,3.7,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
+  b.add(cx,-.73,cz,.52,.06,3.1,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'detail'});
   // 四角引导灯柱与侧面补给桩
   for(const sx of [-1,1]) for(const sz of [-1,1]){
-    b.add(cx+sx*4.0,-.45,cz+sz*4.0,.42,1.15,.42,P.hull,{tier:'detail'});
-    b.add(cx+sx*4.0,-1.0,cz+sz*4.0,.7,.18,.7,P.accent,{emissive:P.accent,emissiveIntensity:.5,tier:'detail'});
+    b.add(cx+sx*5.85,-.45,cz+sz*5.85,.5,1.25,.5,P.hull,{tier:'detail'});
+    b.add(cx+sx*5.85,-1.0,cz+sz*5.85,.85,.18,.85,P.accent,{emissive:P.accent,emissiveIntensity:.5,tier:'detail'});
     const lamp=new THREE.Mesh(UNIT,new THREE.MeshBasicMaterial({color:P.glow,fog:false}));
-    lamp.position.set(cx+sx*4.0,.28,cz+sz*4.0); lamp.scale.set(.5,.42,.5);
+    lamp.position.set(cx+sx*5.85,.34,cz+sz*5.85); lamp.scale.set(.6,.48,.6);
     padGroup.add(lamp); padLights.push(lamp);
   }
   b.build(padGroup);
 
   // 两侧折叠机械臂：停靠时向内收拢
   for(const s of [-1,1]){
-    const arm=new THREE.Group(); arm.position.set(cx+s*4.55,-.45,cz); padGroup.add(arm);
+    const arm=new THREE.Group(); arm.position.set(cx+s*6.7,-.45,cz); padGroup.add(arm);
     const ab=new VoxelBuilder();
-    ab.add(0,0,0,.55,.9,.9,P.accent,{tier:'detail'});
-    ab.add(-s*.9,.25,0,1.5,.32,.42,P.hull,{tier:'detail'});
-    ab.add(-s*1.8,.25,0,.45,.55,.55,P.dark,{tier:'detail'});
-    ab.add(-s*1.8,.6,0,.3,.22,.3,P.glow,{emissive:P.glow,emissiveIntensity:1.5,tier:'detail'});
+    ab.add(0,0,0,.65,1.0,1.05,P.accent,{tier:'detail'});
+    ab.add(-s*1.2,.3,0,2.1,.36,.48,P.hull,{tier:'detail'});
+    ab.add(-s*2.5,.3,0,.52,.62,.62,P.dark,{tier:'detail'});
+    ab.add(-s*2.5,.68,0,.34,.24,.34,P.glow,{emissive:P.glow,emissiveIntensity:1.5,tier:'detail'});
     ab.build(arm); arm.userData.side=s; padArms.push(arm);
   }
 
   // 补给能量光柱（停靠时显示）
-  padBeam=new THREE.Mesh(new THREE.CylinderGeometry(1.5,2.2,4.2,8,1,true),
+  padBeam=new THREE.Mesh(new THREE.CylinderGeometry(2.2,3.0,4.6,8,1,true),
     new THREE.MeshBasicMaterial({color:P.glow,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false,fog:false}));
-  padBeam.position.set(cx,1.35,cz); padBeam.visible=false; padGroup.add(padBeam);
+  padBeam.position.set(cx,1.5,cz); padBeam.visible=false; padGroup.add(padBeam);
 }
 
 // === 舰型 / 组件 / 调教数据（RPG 配装核心） ===
@@ -1723,8 +1788,8 @@ function buildShip(){
 }
 
 // === 战舰：「堡垒级」战列巡洋舰「阿卡迪亚」+ 护航机编队 + 工业运输舰 ===
-const WARSHIP_POS=new THREE.Vector3(34,8,-48);
-const HELIOS_CARRIER_POS=new THREE.Vector3(6,16,46);
+const WARSHIP_POS=new THREE.Vector3(74,0,-104);
+const HELIOS_CARRIER_POS=new THREE.Vector3(6,0,68);
 let warshipGroup, escorts=[], freighterGroup, hangarDeck=null;
 const hangarSlots=[];
 function carrierPos(){ return warshipGroup?warshipGroup.position:WARSHIP_POS; }
@@ -1830,7 +1895,7 @@ function buildWarships(){
 
   // 工业运输舰「驮兽」：模块化货柜拼接，停泊在战舰侧后方
   freighterGroup=new THREE.Group();
-  freighterGroup.position.set(WARSHIP_POS.x-13,WARSHIP_POS.y-6,WARSHIP_POS.z+11);
+  freighterGroup.position.set(WARSHIP_POS.x-22,PLAY_Y,WARSHIP_POS.z+18);
   freighterGroup.rotation.y=-.35; scene.add(freighterGroup);
   const fb=new VoxelBuilder();
   fb.add(0,0,0,2.0,1.4,9.5,P.dark);
@@ -1893,12 +1958,13 @@ function buildDebris(){
   const rng=(()=>{ let a=918273; return ()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a);
     t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; })();
   const rocks=[];
-  for(let i=0;i<18;i++){
-    const ang=i/18*Math.PI*2+rng()*.35, rad=19+rng()*18;
-    const x=Math.cos(ang)*rad, z=-4+Math.sin(ang)*rad, y=-14+rng()*11;
-    if(Math.hypot(x-PLANET_POS.x,y-PLANET_POS.y,z-PLANET_POS.z)<PLANET_R+6) continue;
-    if(Math.hypot(x-STATION_POS.x,y-STATION_POS.y,z-STATION_POS.z)<12) continue;
-    if(Math.hypot(x,y,z-4)<17) continue;
+  for(let i=0;i<12;i++){
+    // 陨石带外移到空旷外环并保留高低差，作为背景层不与主航道穿插
+    const ang=i/12*Math.PI*2+rng()*.4, rad=58+rng()*64;
+    const x=Math.cos(ang)*rad, z=-24+Math.sin(ang)*rad, y=-18+rng()*10;
+    if(Math.hypot(x-PLANET_POS.x,y-PLANET_POS.y,z-PLANET_POS.z)<PLANET_R+24) continue;
+    if(Math.hypot(x-STATION_POS.x,y-STATION_POS.y,z-STATION_POS.z)<34) continue;
+    if(Math.hypot(x,y,z-4)<46) continue;
     const g=new THREE.Group(); g.position.set(x,y,z);
     const b=new VoxelBuilder(), sz=.7+rng()*1.0, base=rng()<.3?P.metal:P.mountain;
     for(let k=0;k<5;k++){
@@ -1917,7 +1983,7 @@ function buildDebris(){
   const n=140, pos=new Float32Array(n*3), col=new Float32Array(n*3), cc=new THREE.Color();
   dustBase=[];
   for(let i=0;i<n;i++){
-    const x=(rng()-.5)*70, y=(rng()-.5)*46, z=(rng()-.5)*70;
+    const x=(rng()-.5)*110, y=(rng()-.5)*60, z=(rng()-.5)*110;
     dustBase.push(x,y,z);
     pos[i*3]=x; pos[i*3+1]=y; pos[i*3+2]=z;
     cc.setHex(rng()<.28?P.glow:0xffffff);
@@ -1935,9 +2001,9 @@ function buildDebris(){
 function updateDust(){
   const arr=dustPoints.geometry.attributes.position.array;
   for(let i=0;i<dustBase.length;i+=3){
-    arr[i]  =((dustBase[i]  -shipPos.x+35)%70+70)%70-35+shipPos.x;
-    arr[i+1]=((dustBase[i+1]-shipPos.y+23)%46+46)%46-23+shipPos.y;
-    arr[i+2]=((dustBase[i+2]-shipPos.z+35)%70+70)%70-35+shipPos.z;
+    arr[i]  =((dustBase[i]  -shipPos.x+55)%110+110)%110-55+shipPos.x;
+    arr[i+1]=((dustBase[i+1]-shipPos.y+30)%60+60)%60-30+shipPos.y;
+    arr[i+2]=((dustBase[i+2]-shipPos.z+55)%110+110)%110-55+shipPos.z;
   }
   dustPoints.geometry.attributes.position.needsUpdate=true;
 }
@@ -1982,9 +2048,8 @@ function buildForegroundLayers(){
   planetRingChunks.rotation.z=.16; planetGroup.add(planetRingChunks);
   // 航道近景视差桁架与碎板：全部合并为一组 VoxelBuilder 批次
   const vb=new VoxelBuilder(), route=[
-    [7,-5,-8],[12,3,-18],[-9,4,-14],[21,-3,-30],[-16,-6,-34],[27,6,-46],
-    [3,-8,-52],[39,2,-62],[-22,5,-60],[48,-4,-70],[34,10,-84],[14,-10,-76],
-    [62,4,-90],[-34,-4,-82],[8,12,-96],[70,-8,-102]
+    [18,-9,-18],[-26,7,-36],[46,-8,-62],[-48,10,-84],[86,-12,-118],[-74,8,-132],
+    [112,6,-156],[-96,-10,-172],[58,12,-198],[-42,-14,-216]
   ];
   route.forEach((p,i)=>{
     const [x,y,z]=p, w=1.1+(i%3)*.45, col=i%4===0?P.dark:(i%3===0?P.metal:P.mountain);
@@ -1994,7 +2059,7 @@ function buildForegroundLayers(){
   });
   vb.build(world);
   // 4 座呼吸导航浮标：给航道提供近景距离参照
-  const buoyPos=[[16,-2,-22],[-12,6,-28],[32,4,-54],[52,-3,-78]];
+  const buoyPos=[[36,-5,-46],[-38,8,-72],[78,6,-126],[-82,-6,-164]];
   buoyPos.forEach((p,i)=>{
     const g=new THREE.Group(); g.position.set(...p);
     const bb=new VoxelBuilder();
@@ -2008,9 +2073,9 @@ buildPlanet(); buildPlanetEngineering(); buildGasGiant(); buildLavaPlanet();
 buildStation(); buildShip(); buildWarships(); buildDebris(); buildForegroundLayers();
 
 // === 第二星域「赫利俄斯恒星系」：恒星 + 公转行星 + 星门 + 前哨 ===
-const HELIOS_CENTER=new THREE.Vector3(0,10,-88);
-const GATE_POS=new THREE.Vector3(20,0,14);
-const GATE_ALPHA_POS=new THREE.Vector3(52,4,26);
+const HELIOS_CENTER=new THREE.Vector3(0,0,-120);
+const GATE_POS=new THREE.Vector3(36,0,26);
+const GATE_ALPHA_POS=new THREE.Vector3(96,0,44);
 let sectorBGroup, heliosSun, heliosRays, heliosGateRing, heliosOutpost;
 let heliosCorona=[], heliosPlanets=[], heliosPatrols=[];
 function stripeTex(bands, extra){
@@ -2050,10 +2115,10 @@ function buildHeliosSector(){
   }
   sectorBGroup.add(heliosRays);
   const defs=[
-    {r:2.8,orb:30,speed:.16,tilt:.12,tex:stripeTex(['#5a2a22','#8c3a24','#d95d2b','#ff9f43','#8c3a24'],(g,s)=>{
+    {r:3.0,orb:48,speed:.16,tilt:0,tex:stripeTex(['#5a2a22','#8c3a24','#d95d2b','#ff9f43','#8c3a24'],(g,s)=>{
       g.fillStyle='#ffcf6b'; for(let i=0;i<s;i+=12) g.fillRect(i,(i*5)%s,5,3); })},
-    {r:3.8,orb:48,speed:.105,tilt:-.09,tex:stripeTex(['#1f5fa8','#2f86c9','#59b6e8','#e8f4ff','#2f86c9','#1f5fa8'])},
-    {r:6.4,orb:72,speed:.062,tilt:.16,tex:stripeTex(['#7c5a9e','#a37ac0','#d8b4e2','#9d74b8','#e8c98a','#a37ac0'])}
+    {r:4.2,orb:78,speed:.105,tilt:0,tex:stripeTex(['#1f5fa8','#2f86c9','#59b6e8','#e8f4ff','#2f86c9','#1f5fa8'])},
+    {r:6.8,orb:112,speed:.062,tilt:0,tex:stripeTex(['#7c5a9e','#a37ac0','#d8b4e2','#9d74b8','#e8c98a','#a37ac0'])}
   ];
   defs.forEach((d,i)=>{
     const plane=new THREE.Group(); plane.position.copy(HELIOS_CENTER);
@@ -2094,13 +2159,13 @@ function buildHeliosSector(){
   ob.add(0,2.3,0,1.0,1.8,1.0,P.glow,{emissive:P.glow,emissiveIntensity:.9,tier:'detail'});
   for(const x of [-2.6,2.6]) ob.add(x,1.0,0,1.2,.4,4.2,P.warn,{tier:'detail'});
   heliosOutpost=new THREE.Group(); ob.build(heliosOutpost);
-  heliosOutpost.position.set(-26,-4,-34); sectorBGroup.add(heliosOutpost);
+  heliosOutpost.position.set(-52,0,-58); sectorBGroup.add(heliosOutpost);
   const rn=new THREE.Group(), rb=new VoxelBuilder(), rng=(()=>{
     let a=99173; return ()=>{ a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a);
       t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; })();
   for(let i=0;i<18;i++){
-    const a=rng()*Math.PI*2, d=42+rng()*48;
-    rb.add(Math.cos(a)*d,(rng()-.5)*10,-56+Math.sin(a)*d*.6,
+    const a=rng()*Math.PI*2, d=72+rng()*72;
+    rb.add(Math.cos(a)*d,(rng()-.5)*10,-96+Math.sin(a)*d*.6,
       1.0+rng()*1.6,.9+rng()*1.4,1.0+rng()*1.4,i%3?0x6c6890:0x9a6b36,{tier:'detail'});
   }
   rb.build(rn); sectorBGroup.add(rn);
@@ -2126,7 +2191,7 @@ function updateHeliosSector(t){
   heliosGateRing.rotation.z=t*.22;
   heliosPatrols.forEach((p,i)=>{
     const a=t*.42+i/3*Math.PI*2;
-    p.position.set(Math.cos(a)*13,4+Math.sin(t*1.2+i)*1.6,GATE_POS.z-12+Math.sin(a)*10);
+    p.position.set(Math.cos(a)*16,PLAY_Y,GATE_POS.z-16+Math.sin(a)*12);
     p.rotation.y=-a+Math.PI/2;
   });
 }
@@ -2135,36 +2200,36 @@ buildHeliosSector();
 // === 分层巨物感：两套尺度预设（只改变换/镜头/碰撞，不重建几何与批次） ===
 const SCALE_PRESETS = {
   hero: {
-    ship:.34, crewNet:.78, planetPos:[-19,-2,-24], planetR:6.4, planetScale:1.25,
-    stationPos:[5,2,-15], stationScale:.85, giantPos:[-54,20,-80], giantScale:1.3,
-    lavaPos:[58,-16,-92], lavaScale:1.25, warshipPos:[34,8,-48], warshipScale:1.3,
-    softLimit:150, hardLimit:190, radarRange:190, outline:1, fov:62, returnPos:[2,0,-4],
+    ship:.34, crewNet:.78, planetPos:[-42,-18,-62], planetR:7.2, planetScale:1.35,
+    stationPos:[16,0,-30], stationScale:.90, giantPos:[-118,42,-176], giantScale:1.6,
+    lavaPos:[126,-34,-182], lavaScale:1.45, warshipPos:[74,0,-104], warshipScale:1.5,
+    softLimit:240, hardLimit:300, radarRange:260, outline:1, fov:62, returnPos:[8,0,-12],
     focus:{
       ship:{dist:20,pitch:.42,yaw:.28,title:'PICO-07 · 侦察级近景跟拍',desc:'小艇贴拍 / 组件外形清晰 / 巨物压顶'},
-      station:{dist:28,pitch:.24,yaw:.28,title:'「灯塔」轨道空间站',desc:'舷窗灯带 / 散热片 / 旋转居住环'},
-      pad:{dist:24,pitch:.62,yaw:.25,title:'「灯塔」停机坪 D-01',desc:'警示框 / H 停机标 / 呼吸引导灯 / 折叠机械臂'},
-      planet:{dist:34,pitch:.36,yaw:.28,title:'体素行星 · 苍蓝 Ⅳ',desc:'色块生物群系 / 硬边云影 / 青色轮廓光'},
-      mega:{dist:48,pitch:.40,yaw:.28,title:'苍蓝轨道工程群',desc:'戴森聚能环 / 轨道电梯 / 防御炮台 / 环带采矿台'},
-      warship:{dist:42,pitch:.26,yaw:2.28,title:'「堡垒级」战列巡洋舰 · 阿卡迪亚',desc:'移动前哨 / 双联主炮 / 机库停舰场'},
-      giant:{dist:62,pitch:.32,yaw:.28,title:'气态巨行星 · 赫利俄斯',desc:'硬边条纹带 / 风暴眼 / 双层行星环 / 双卫星'},
-      lava:{dist:36,pitch:.36,yaw:-.20,title:'熔岩行星 · 赤炉',desc:'暗岩壳 / 发光熔岩裂隙 / 破碎岩环'},
+      station:{dist:34,pitch:.24,yaw:.28,title:'「灯塔」轨道空间站',desc:'舷窗灯带 / 散热片 / 旋转居住环'},
+      pad:{dist:30,pitch:.52,yaw:.25,title:'「灯塔」停机坪 D-01',desc:'加宽平台 / 警示框 / H 停机标 / 呼吸引导灯'},
+      planet:{dist:40,pitch:.36,yaw:.28,title:'体素行星 · 苍蓝 Ⅳ（背景）',desc:'远景装饰层 / 无碰撞 / 色块生物群系'},
+      mega:{dist:52,pitch:.40,yaw:.28,title:'苍蓝轨道工程群（背景）',desc:'戴森聚能环 / 轨道电梯 / 环带采矿台'},
+      warship:{dist:48,pitch:.26,yaw:2.28,title:'「堡垒级」战列巡洋舰 · 阿卡迪亚',desc:'移动前哨 / 双联主炮 / 机库停舰场'},
+      giant:{dist:70,pitch:.32,yaw:.28,title:'气态巨行星 · 赫利俄斯（背景）',desc:'远景装饰层 / 无碰撞 / 双层行星环'},
+      lava:{dist:42,pitch:.36,yaw:-.20,title:'熔岩行星 · 赤炉（背景）',desc:'远景装饰层 / 无碰撞 / 破碎岩环'},
       crew:{dist:15,pitch:.22,yaw:.12,title:'船员设定 · 3 头身 Q 版',desc:'舰长橙 / 工程师青 / 科考员白 · 大面罩反光'}
     }
   },
   mega: {
-    ship:.46, crewNet:.5, planetPos:[-34,-12,-50], planetR:17, planetScale:3.5,
-    stationPos:[14,9,-40], stationScale:3.0, giantPos:[-88,34,-124], giantScale:2.6,
-    lavaPos:[92,-24,-128], lavaScale:2.3, warshipPos:[56,12,-78], warshipScale:2.5,
-    softLimit:240, hardLimit:300, radarRange:280, outline:.56, fov:60, returnPos:[14,9,-24],
+    ship:.46, crewNet:.5, planetPos:[-74,-34,-110], planetR:18, planetScale:3.4,
+    stationPos:[34,0,-74], stationScale:2.8, giantPos:[-180,66,-270], giantScale:2.8,
+    lavaPos:[190,-52,-280], lavaScale:2.4, warshipPos:[136,0,-174], warshipScale:2.5,
+    softLimit:360, hardLimit:440, radarRange:380, outline:.56, fov:60, returnPos:[18,0,-28],
     focus:{
       ship:{dist:26,pitch:.30,yaw:-.18,title:'PICO-07 · 巨物压顶同框',desc:'小艇相对敌机更小 · 行星弧面与空间站分居两侧'},
-      station:{dist:60,pitch:.08,yaw:.38,title:'「灯塔」轨道空间站 · 仰视',desc:'主体放大 3× · 低角度仰视桁架与居住环'},
-      pad:{dist:42,pitch:.26,yaw:.35,title:'停机坪 D-01 · 巨物环绕',desc:'停机坪宽 20 单位 · 与飞船、巨型桁架同框'},
-      planet:{dist:58,pitch:-.12,yaw:.28,title:'苍蓝 Ⅳ · 弧面压顶',desc:'半径 17 · 云层与大气轮廓横贯半屏'},
-      mega:{dist:92,pitch:-.06,yaw:.28,title:'苍蓝轨道工程群 · 巨构',desc:'戴森环直径 65 · 轨道电梯直插星海'},
-      warship:{dist:68,pitch:.10,yaw:2.28,title:'「阿卡迪亚」· 移动前哨',desc:'舰体放大 2.5× · 停舰场与护航机编队'},
-      giant:{dist:90,pitch:-.08,yaw:.28,title:'赫利俄斯 · 气态巨行星',desc:'半径 25 · 双环与卫星拉开层次'},
-      lava:{dist:54,pitch:.04,yaw:-.20,title:'赤炉 · 熔岩行星',desc:'半径 13 · 破碎岩环随尺度扩张'},
+      station:{dist:70,pitch:.08,yaw:.38,title:'「灯塔」轨道空间站 · 仰视',desc:'主体放大 2.8× · 低角度仰视桁架与居住环'},
+      pad:{dist:52,pitch:.26,yaw:.35,title:'停机坪 D-01 · 巨物环绕',desc:'加宽平台 · 与飞船、巨型桁架同框'},
+      planet:{dist:72,pitch:-.12,yaw:.28,title:'苍蓝 Ⅳ · 弧面压顶（背景）',desc:'远景装饰层 / 无碰撞 / 云层横贯半屏'},
+      mega:{dist:104,pitch:-.06,yaw:.28,title:'苍蓝轨道工程群 · 巨构',desc:'戴森环 / 轨道电梯 / 无碰撞背景'},
+      warship:{dist:78,pitch:.10,yaw:2.28,title:'「阿卡迪亚」· 移动前哨',desc:'舰体放大 2.5× · 停舰场与护航机编队'},
+      giant:{dist:108,pitch:-.08,yaw:.28,title:'赫利俄斯 · 气态巨行星（背景）',desc:'远景装饰层 / 无碰撞 / 双环与卫星'},
+      lava:{dist:66,pitch:.04,yaw:-.20,title:'赤炉 · 熔岩行星（背景）',desc:'远景装饰层 / 无碰撞 / 破碎岩环'},
       crew:{dist:5.5,pitch:.32,yaw:-.35,title:'船员 · 渺小但可特写',desc:'约为飞船长度 1/6 · 贴近特写仍可辨认大面罩'}
     }
   }
@@ -2190,15 +2255,17 @@ function applyScale(mode, silent=false){
   giantGroup.position.copy(GIANT_POS); giantGroup.scale.setScalar(S.giantScale);
   lavaGroup.position.copy(LAVA_POS); lavaGroup.scale.setScalar(S.lavaScale);
   warshipGroup.position.copy(WARSHIP_POS); warshipGroup.scale.setScalar(S.warshipScale);
-  freighterGroup.position.x=WARSHIP_POS.x-13*S.warshipScale;
-  freighterGroup.position.z=WARSHIP_POS.z+11*S.warshipScale;
+  freighterGroup.position.x=WARSHIP_POS.x-22*S.warshipScale;
+  freighterGroup.position.y=PLAY_Y;
+  freighterGroup.position.z=WARSHIP_POS.z+18*S.warshipScale;
   freighterGroup.scale.setScalar(S.warshipScale);
   crewMembers.forEach(m=>m.scale.setScalar(S.crewNet/STATION_SCALE));
-  PAD_POS.copy(STATION_POS).add(new THREE.Vector3(-3.4,-.9,8.0).multiplyScalar(STATION_SCALE));
-  DOCK_POS.copy(STATION_POS).add(new THREE.Vector3(-3.4,.1,8.0).multiplyScalar(STATION_SCALE));
-  focusPoints.crew=()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-6.6,-.72,9.6).multiplyScalar(STATION_SCALE));
+  PAD_POS.copy(STATION_POS).add(new THREE.Vector3(PAD_CX,PAD_DY-.72,PAD_CZ).multiplyScalar(STATION_SCALE));
+  DOCK_POS.copy(STATION_POS).add(new THREE.Vector3(PAD_CX,PLAY_Y,PAD_CZ).multiplyScalar(STATION_SCALE));
+  focusPoints.crew=()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(PAD_CX-2.8,PAD_DY-.72,PAD_CZ+2.6).multiplyScalar(STATION_SCALE));
   const rel=shipPos.clone().sub(prevStation);
   shipPos.copy(STATION_POS).add(rel.multiplyScalar(STATION_SCALE/old.stationScale));
+  shipPos.y=PLAY_Y;
   navActive=false; navTarget=null; dockTimer=0; returnTimer=0; docked=false;
   boldOutline=true; outlineScale=S.outline; setOutlineScale(S.outline);
   camera.fov=S.fov; camera.updateProjectionMatrix();
@@ -2226,12 +2293,12 @@ let FOCUS={
   lava:{dist:32,pitch:.36,yaw:-.20,title:'熔岩行星 · 赤炉',desc:'暗岩壳 / 发光熔岩裂隙 / 破碎岩环'},
   crew:{dist:19,pitch:.22,yaw:.12,title:'船员设定 · 3 头身 Q 版',desc:'舰长橙 / 工程师青 / 科考员白 · 大面罩反光'}
 };
-const PAD_POS=new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-3.4,-.9,8.0).multiplyScalar(STATION_SCALE));
+const PAD_POS=new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(PAD_CX,PAD_DY-.72,PAD_CZ).multiplyScalar(STATION_SCALE));
 const focusPoints={
   ship:()=>shipPos, station:()=>STATION_POS, pad:()=>PAD_POS,
   planet:()=>PLANET_POS, mega:()=>PLANET_POS, warship:()=>carrierPos(),
   giant:()=>GIANT_POS, lava:()=>LAVA_POS,
-  crew:()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-3.4,2.1,7.2).multiplyScalar(STATION_SCALE))
+  crew:()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(PAD_CX-2.8,PAD_DY-.72,PAD_CZ+2.6).multiplyScalar(STATION_SCALE))
 };
 function setFocus(f,keepCam=false){
   focus=f;
@@ -2275,7 +2342,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture']) boostBtn.add
 
 // === 轻量停靠交互：靠近空间站自动出现「停靠」，自动对齐停机坪并补给 ===
 const dockBtn=document.getElementById('dock'), toastEl=document.getElementById('toast');
-const DOCK_POS=new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-3.4,.1,8.0).multiplyScalar(STATION_SCALE));
+const DOCK_POS=new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(PAD_CX,PLAY_Y,PAD_CZ).multiplyScalar(STATION_SCALE));
 let docked=false, dockTimer=0, dockCelebrate=0, toastTimer=0;
 function showToast(msg){
   toastEl.textContent=msg; toastEl.classList.add('show');
@@ -2340,8 +2407,8 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden) audioCtx.suspend(); else if(soundOn) audioCtx.resume();
 });
 // === 深空边界与自动返航：覆盖全部地标，软减速替代硬空气墙 ===
-let SOFT_LIMIT=105, HARD_LIMIT=135;
-const RETURN_POS=new THREE.Vector3(2,0,-4);
+let SOFT_LIMIT=240, HARD_LIMIT=300;
+const RETURN_POS=new THREE.Vector3(8,0,-12);
 const returnBtn=document.getElementById('returnBtn'), edgeWarnEl=document.getElementById('edgeWarn');
 let returnTimer=0, edgeWarned=false, navTarget=null, navActive=false;
 dockBtn.addEventListener('pointerdown',e=>{ e.stopPropagation(); audioInit(); openPort(); });
@@ -2358,12 +2425,12 @@ returnBtn.addEventListener('pointerdown',e=>{
 // === 星图雷达：2D Canvas 按相机朝向投影地标，点击标记自动导航 ===
 const radarBtn=document.getElementById('radar'), radarCv=document.getElementById('radarCv');
 const rctx=radarCv.getContext('2d');
-const RADAR_R=46; let RADAR_RANGE=135;
+const RADAR_R=46; let RADAR_RANGE=260;
 let LANDMARKS=[
   {n:'灯塔星港',s:'S',p:STATION_POS,c:'#3CE6F5'},
-  {n:'苍蓝Ⅳ',s:'P',p:PLANET_POS,c:'#6FD3FF'},
-  {n:'赫利俄斯',s:'G',p:GIANT_POS,c:'#FFD166'},
-  {n:'赤炉',s:'L',p:LAVA_POS,c:'#FF7B3D'},
+  {n:'苍蓝Ⅳ',s:'P',p:PLANET_POS,c:'#6FD3FF',bg:true},
+  {n:'赫利俄斯',s:'G',p:GIANT_POS,c:'#FFD166',bg:true},
+  {n:'赤炉',s:'L',p:LAVA_POS,c:'#FF7B3D',bg:true},
   {n:'阿卡迪亚',s:'W',p:WARSHIP_POS,c:'#FFF6E8'}
 ];
 let radarHits=[];
@@ -2389,6 +2456,9 @@ function drawRadar(){
     if(d>RADAR_RANGE){
       rctx.fillStyle=lm.c; rctx.globalAlpha=.65;
       rctx.beginPath(); rctx.arc(px,py,2.5,0,Math.PI*2); rctx.fill(); rctx.globalAlpha=1;
+    }else if(lm.bg){
+      rctx.strokeStyle=lm.c; rctx.globalAlpha=.7; rctx.lineWidth=1.5;
+      rctx.strokeRect(px-3.5,py-3.5,7,7); rctx.globalAlpha=1;
     }else{
       rctx.fillStyle=lm.c; rctx.strokeStyle='#0B0C1C'; rctx.lineWidth=1.5;
       rctx.fillRect(px-4,py-4,8,8); rctx.strokeRect(px-4,py-4,8,8);
@@ -2431,6 +2501,7 @@ radarBtn.addEventListener('pointerdown',e=>{
   let best=null, bd=24;
   for(const hit of radarHits){ const d=Math.hypot(hit.x-x,hit.y-y); if(d<bd){ bd=d; best=hit.lm; } }
   if(!best){ showToast('点击雷达上的标记可自动导航'); return; }
+  if(best.bg){ showToast(best.n+' · 远景背景天体，无碰撞与停靠，可切视角栏观看特写'); return; }
   navTarget=best.p.clone(); navActive=true; returnTimer=0; dockTimer=0; docked=false; dockCelebrate=0;
   input.x=input.y=input.boost=0; knob.style.transform=''; boostBtn.classList.remove('on');
   sfx.nav(); showToast('自动导航 · 前往'+best.n);
@@ -2460,9 +2531,9 @@ const SECTORS={
     focus:()=>S.focus, chips:LIGHTHOUSE_CHIPS,
     landmarks:()=>[
       {n:'灯塔星港',s:'S',p:STATION_POS,c:'#3CE6F5'},
-      {n:'苍蓝Ⅳ',s:'P',p:PLANET_POS,c:'#6FD3FF'},
-      {n:'赫利俄斯',s:'G',p:GIANT_POS,c:'#FFD166'},
-      {n:'赤炉',s:'L',p:LAVA_POS,c:'#FF7B3D'},
+      {n:'苍蓝Ⅳ',s:'P',p:PLANET_POS,c:'#6FD3FF',bg:true},
+      {n:'赫利俄斯',s:'G',p:GIANT_POS,c:'#FFD166',bg:true},
+      {n:'赤炉',s:'L',p:LAVA_POS,c:'#FF7B3D',bg:true},
       {n:'星门α',s:'α',p:GATE_ALPHA_POS,c:'#FF9F43'},
       {n:'阿卡迪亚',s:'A',p:carrierPos().clone(),c:'#FFD45E'}
     ],
@@ -2470,15 +2541,15 @@ const SECTORS={
       ship:()=>shipPos, station:()=>STATION_POS, pad:()=>PAD_POS,
       planet:()=>PLANET_POS, mega:()=>PLANET_POS, warship:()=>carrierPos(),
       giant:()=>GIANT_POS, lava:()=>LAVA_POS,
-      crew:()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(-6.6,-.72,9.6).multiplyScalar(STATION_SCALE))
+      crew:()=>new THREE.Vector3().copy(STATION_POS).add(new THREE.Vector3(PAD_CX-2.8,PAD_DY-.72,PAD_CZ+2.6).multiplyScalar(STATION_SCALE))
     })
   },
   helios:{
     name:'赫利俄斯星系', bg:0x130c26, fog:0x1e1338,
     desc:'恒星「赫利俄斯 A」与三颗公转行星构成的恒星系，含跃迁星门与采矿前哨。',
     meta:'星域地标：恒星 / 熔炉 b / 蔚蓝 c / 环带 d / 星门 Ω-01',
-    soft:()=>240, hard:()=>300, radar:()=>280,
-    returnPos:()=>GATE_POS, spawn:()=>new THREE.Vector3(14,0,24),
+    soft:()=>360, hard:()=>440, radar:()=>380,
+    returnPos:()=>GATE_POS, spawn:()=>new THREE.Vector3(22,0,26),
     cam:()=>({yaw:.12,pitch:.18,dist:20}),
     focus:()=>HELIOS_FOCUS, chips:HELIOS_CHIPS,
     landmarks:()=>[
@@ -2522,11 +2593,11 @@ function applySector(id, silent=false){
   sectorBGroup.visible=id==='helios';
   if(id==='lighthouse'){
     warshipGroup.position.copy(WARSHIP_POS); warshipGroup.scale.setScalar(S.warshipScale);
-    freighterGroup.position.set(WARSHIP_POS.x-13*S.warshipScale,WARSHIP_POS.y-6,WARSHIP_POS.z+11*S.warshipScale);
+    freighterGroup.position.set(WARSHIP_POS.x-22*S.warshipScale,PLAY_Y,WARSHIP_POS.z+18*S.warshipScale);
     freighterGroup.scale.setScalar(S.warshipScale);
   }else{
     warshipGroup.position.copy(HELIOS_CARRIER_POS); warshipGroup.scale.setScalar(1.8);
-    freighterGroup.position.set(HELIOS_CARRIER_POS.x-15,HELIOS_CARRIER_POS.y-5,HELIOS_CARRIER_POS.z+12);
+    freighterGroup.position.set(HELIOS_CARRIER_POS.x-24,PLAY_Y,HELIOS_CARRIER_POS.z+20);
     freighterGroup.scale.setScalar(1.8);
   }
   if(skySun) skySun.visible=id==='lighthouse';
@@ -2553,7 +2624,7 @@ function applySector(id, silent=false){
   scaleBtn.textContent=id==='lighthouse'?(scaleMode==='mega'?'比例 巨物':'比例 英雄'):'比例 —';
   syncMapUI();
   setFocus('ship');
-  if(!silent) showToast('星门跃迁完成 · 已进入'+cfg.name);
+  if(!silent) showToast('星门手续 '+GATE_FEE+' CR'+(gateDebt>0?' · 记账 '+gateDebt+' CR':'')+' · 已进入'+cfg.name);
 }
 const starMap=document.getElementById('starMap'), mapBtn=document.getElementById('mapBtn');
 const mapClose=document.getElementById('mapClose'), warpBtn=document.getElementById('warpBtn');
@@ -2586,6 +2657,11 @@ function openMap(){
 function closeMap(){ starMap.classList.remove('show'); }
 function startWarp(target){
   if(warping||target===sectorId||!SECTORS[target]) return;
+  // 星门办手续：固定通关费，余额不足记账，后续收入自动抵扣，避免新手卡死
+  const paid=Math.min(credits,GATE_FEE), debt=GATE_FEE-paid;
+  credits-=paid; gateDebt+=debt;
+  if(!visited.includes(target)) visited.push(target);
+  saveProgress();
   warping=true; sfx.warp(); closeMap(); syncMapUI();
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){
     applySector(target); warping=false; return;
@@ -2623,9 +2699,9 @@ addEventListener('keyup',e=>{ keys[e.code]=false; });
 // === 世界据点战斗：固定巡逻队驻留，警戒半径触发，自动火控（无需准星） ===
 const COMBAT_RANGE=26, ENEMY_MAX=20, BULLET_MAX=40, EBULLET_MAX=16, ORE_MAX=60;
 const OUTPOSTS=[
-  {id:'raider',sector:'lighthouse',name:'碎星掠袭队',pos:new THREE.Vector3(70,8,-30),count:3,kind:'raider',reward:120,mat:0,quest:'清剿「碎星掠袭队」'},
-  {id:'forge', sector:'helios',    name:'赤炉封锁哨',pos:new THREE.Vector3(-42,3,-48),count:4,kind:'escort',reward:180,mat:2,quest:'摧毁「赤炉封锁哨」'},
-  {id:'ring',  sector:'helios',    name:'环带劫掠群',pos:new THREE.Vector3(48,6,-58),count:3,kind:'raider',reward:150,mat:1,quest:'清剿「环带劫掠群」'}
+  {id:'raider',sector:'lighthouse',name:'碎星掠袭队',pos:new THREE.Vector3(110,PLAY_Y,-54),count:3,kind:'raider',reward:120,mat:0,quest:'清剿「碎星掠袭队」'},
+  {id:'forge', sector:'helios',    name:'赤炉封锁哨',pos:new THREE.Vector3(-72,PLAY_Y,-72),count:4,kind:'escort',reward:180,mat:2,quest:'摧毁「赤炉封锁哨」'},
+  {id:'ring',  sector:'helios',    name:'环带劫掠群',pos:new THREE.Vector3(96,PLAY_Y,-92),count:3,kind:'raider',reward:150,mat:1,quest:'清剿「环带劫掠群」'}
 ];
 const outpostState=OUTPOSTS.map(()=>({cleared:false,cd:0,quest:0}));
 const outpostMarkers=OUTPOSTS.map(o=>{
@@ -2734,6 +2810,8 @@ let combatActive=false, activeOutpost=-1, lostSight=0, hitFlashTimer=0, lootFeed
 let hull=80, maxHull=80, shield=0, invuln=0, skillCd=0;
 let fireCd=0, scanCd=0, lockIdx=-1, weaponCd={}, weaponState={}, shipRecoil=0, camShake=0, safeTimer=0;
 let credits=0, fireLvl=0, salvoLvl=0, fuel=100, tradePermit=0;
+let gateDebt=0, visited=['lighthouse'], radarPin=false;
+const GATE_FEE=100;
 let rep={federation:0,guild:0,front:0};
 function maxShopTier(){
   if(tradePermit) return rep.federation>=3?3:2;
@@ -2752,6 +2830,8 @@ try{
     credits=Math.max(0,sv.credits|0); fireLvl=Math.min(3,Math.max(0,sv.fireLvl|0));
     salvoLvl=Math.min(2,Math.max(0,sv.salvoLvl|0));
     fuel=Math.max(0,Math.min(100,sv.fuel??100)); tradePermit=sv.tradePermit?1:0;
+    gateDebt=Math.max(0,sv.gateDebt|0); radarPin=!!sv.radarPin;
+    if(Array.isArray(sv.visited)&&sv.visited.length) visited=sv.visited.filter(x=>SECTORS[x]);
     if(sv.rep) for(const k of ['federation','guild','front']) rep[k]=Math.max(0,sv.rep[k]|0);
     if(Array.isArray(sv.quests)) sv.quests.forEach((q,i)=>{
       if(outpostState[i]&&[0,1,2].includes(q)) outpostState[i].quest=q;
@@ -2773,7 +2853,8 @@ try{
 function saveProgress(){
   const cur=activeShip(); if(cur) cur.hp=Math.ceil(hull);
   try{ localStorage.setItem('pico_voyager_save',JSON.stringify({
-    credits,fireLvl,salvoLvl,fuel,tradePermit,rep,quests:outpostState.map(o=>o.quest),fleet,activeShipId
+    credits,fireLvl,salvoLvl,fuel,tradePermit,gateDebt,visited,radarPin,
+    rep,quests:outpostState.map(o=>o.quest),fleet,activeShipId
   })); }catch(e){}
 }
 function syncShipVitals(keepRatio=true){
@@ -2819,6 +2900,9 @@ function showLootFeed(m){
   clearTimeout(lootFeedTimer); lootFeedTimer=setTimeout(()=>lootFeedEl.classList.remove('show'),1400);
 }
 function syncHUD(){
+  if(gateDebt>0&&credits>0){
+    const pay=Math.min(gateDebt,credits); gateDebt-=pay; credits-=pay; saveProgress();
+  }
   const hp=Math.ceil(hull), pct=Math.max(0,Math.round(hull/maxHull*100));
   const aliveN=enemies.filter(e=>e.alive).length;
   const slots=activeShip().slots.join(',');
@@ -2874,7 +2958,8 @@ function activateOutpost(idx){
     const e=enemies[slot], core=(k===o.count), a=k/o.count*Math.PI*2;
     e.alive=true; e.outpost=idx; e.role=core?'core':o.kind;
     e.pos.copy(o.pos);
-    if(!core){ e.pos.x+=Math.cos(a)*7; e.pos.z+=Math.sin(a)*7; e.pos.y+=(Math.random()-.5)*2; }
+    if(!core){ e.pos.x+=Math.cos(a)*7; e.pos.z+=Math.sin(a)*7; }
+    e.pos.y=PLAY_Y;
     e.hp=e.maxHp=core?110:(o.kind==='escort'?68:42);
     e.speed=core?0:(o.kind==='escort'?5.2:7.2);
     e.fireCd=core?2.2:(1.4+Math.random()*1.2);
@@ -2950,8 +3035,8 @@ function spawnOre(pos){
     const roll=Math.random()*100;
     o.type=roll<MATS[0].w?0:(roll<MATS[0].w+MATS[1].w?1:2);
     o.alive=true; o.life=16; o.pos.copy(pos);
-    o.pos.x+=(Math.random()-.5)*1.6; o.pos.y+=(Math.random()-.5)*1.2; o.pos.z+=(Math.random()-.5)*1.6;
-    o.vel.set((Math.random()-.5)*5,1.6+Math.random()*1.8,(Math.random()-.5)*5);
+    o.pos.x+=(Math.random()-.5)*1.6; o.pos.y=PLAY_Y; o.pos.z+=(Math.random()-.5)*1.6;
+    o.vel.set((Math.random()-.5)*5,0,(Math.random()-.5)*5);
   }
 }
 function killEnemy(i){
@@ -2960,8 +3045,8 @@ function killEnemy(i){
   camShake=Math.min(1.4,camShake+.35);
   if(e.role==='core') for(let k=0;k<2;k++){
     const o=ores.find(x=>!x.alive); if(!o) break;
-    o.alive=true; o.type=2; o.life=16; o.pos.copy(e.pos);
-    o.vel.set((Math.random()-.5)*5,2+Math.random(),(Math.random()-.5)*5);
+    o.alive=true; o.type=2; o.life=16; o.pos.copy(e.pos); o.pos.y=PLAY_Y;
+    o.vel.set((Math.random()-.5)*5,0,(Math.random()-.5)*5);
   }
   sfx.blast();
 }
@@ -2987,9 +3072,9 @@ function fireWeapon(w,targetIdx,spread,ti){
   let count=0;
   for(let b=0;b<w.barrels;b++){
     const bl=bullets.find(x=>!x.alive); if(!bl) break;
-    bl.alive=true; bl.pos.copy(cvPos); bl.life=w.life; bl.target=targetIdx;
+    bl.alive=true; bl.pos.copy(cvPos); bl.pos.y=PLAY_Y; bl.life=w.life; bl.target=targetIdx;
     bl.kind=w.type; bl.dmg=w.dmg; bl.speed=w.speed; bl.turn=w.turn; bl.size=w.size; bl.shake=w.shake;
-    cvDir.subVectors(aim||tmp.copy(cvPos).addScaledVector(fwd,25),bl.pos).normalize();
+    cvDir.subVectors(aim||tmp.copy(cvPos).addScaledVector(fwd,25),bl.pos); cvDir.y=0; cvDir.normalize();
     if(spread||b>0) cvDir.applyAxisAngle(Y_AXIS,(b-(w.barrels-1)/2)*.16+(spread||0));
     bl.dir.copy(cvDir); count++;
   }
@@ -3246,6 +3331,7 @@ function sellShip(id){
   saveProgress(); refreshHangarSlots(); syncHUD(); renderHangar();
   sfx.pick(); showToast('已出售「'+SHIP_TYPES[s.type].n+'」 · 返还 '+refund+' CR');
 }
+let hangarSelectedRow=null;
 function itemRow(title,sub,btnText,onClick,cur=false,dis=false,hooks=null){
   const row=document.createElement('div'); row.className='item'+(cur?' cur':'');
   const txt=document.createElement('div'); txt.className='txt';
@@ -3254,15 +3340,27 @@ function itemRow(title,sub,btnText,onClick,cur=false,dis=false,hooks=null){
   const btn=document.createElement('button'); btn.className='btn'; btn.textContent=btnText;
   btn.disabled=!!dis; if(onClick) btn.addEventListener('click',onClick);
   if(hooks){
-    const mark=(on)=>{ if(!cur) row.classList.toggle('sel',!!on); };
+    // 单选语义：任何时刻列表内最多一行 .sel，移动端 tap 残留不再叠加成多选
+    const mark=(on)=>{
+      if(cur) return;
+      const scope=row.parentElement||document;
+      if(on){
+        scope.querySelectorAll('.item.sel').forEach(el=>el.classList.remove('sel'));
+        row.classList.add('sel');
+      }else{
+        if(hangarSelectedRow&&hangarSelectedRow!==row&&hangarSelectedRow.parentElement) hangarSelectedRow.classList.add('sel');
+        if(hangarSelectedRow!==row) row.classList.remove('sel');
+      }
+    };
     if(hooks.enter){ const f=()=>{ mark(true); hooks.enter(); }; row.addEventListener('pointerenter',f); row.addEventListener('focusin',f); }
     if(hooks.leave){ const f=()=>{ mark(false); hooks.leave(); }; row.addEventListener('pointerleave',f); row.addEventListener('focusout',f); }
-    if(hooks.click){ const f=()=>{ mark(true); hooks.click(); }; row.addEventListener('click',f); }
+    if(hooks.click){ const f=()=>{ hangarSelectedRow=row; mark(true); hooks.click(); }; row.addEventListener('click',f); }
   }
   row.appendChild(txt); row.appendChild(btn); return row;
 }
 function renderHangar(){
   const keepScroll=hangarBody.scrollTop;
+  hangarSelectedRow=null;
   document.getElementById('hangarCr').textContent=credits.toLocaleString('en-US');
   hangarPanel.querySelectorAll('.tabs .btn').forEach(b=>b.classList.toggle('on',b.dataset.tab===hangarTab));
   hangarBody.textContent='';
@@ -3532,6 +3630,7 @@ function updateLootFx(dt,t){
     const o=ores[i]; if(!o.alive) continue;
     o.life-=dt;
     if(o.vel.lengthSq()>.01){ o.pos.addScaledVector(o.vel,dt); o.vel.multiplyScalar(Math.max(0,1-dt*3)); }
+    o.pos.y=PLAY_Y;
     cvDir.subVectors(shipPos,o.pos); const d=cvDir.length();
     // 巨物尺度下战利品分布较散：近处强吸取，外围缓慢牵引，避免打完原地捡不到
     if(d<st.pickupRange*2.4) o.pos.addScaledVector(cvDir,Math.min(1,dt*(d<st.pickupRange?(4+(st.pickupRange-d)*.8):1.6)));
@@ -3695,7 +3794,7 @@ function updateCombat(dt,t){
         const radial=d>11?e.speed:(d<8?-2.2:.6);
         e.pos.addScaledVector(cvDir,radial*dt);
         e.pos.addScaledVector(cvPerp,(d>11?2.2:5.2)*dt);
-        e.pos.y+=(shipPos.y-e.pos.y)*Math.min(1,dt*1.8);
+        e.pos.y=PLAY_Y;
         e.yaw=Math.atan2(-cvDir.x,-cvDir.z);
       }
       e.fireCd-=dt;
@@ -3820,7 +3919,7 @@ function pushOutSphere(center,radius){
   colPos.copy(shipPos).sub(center);
   const d=colPos.length();
   if(d<radius){
-    if(d<1e-4) colPos.set(0,1,0);
+    if(d<1e-4) colPos.set(1,0,0);
     const n=colPos.normalize();
     shipPos.copy(center).addScaledVector(n,radius);
     const vn=shipVel.dot(n);
@@ -3831,11 +3930,10 @@ function pushOutSphere(center,radius){
   return false;
 }
 function resolveWorldCollisions(dt){
+  shipPos.y=PLAY_Y; shipVel.y=0;
   if(sectorId==='lighthouse'){
-    pushOutSphere(PLANET_POS,PLANET_R*S.planetScale+2.8);
-    if(dockTimer<=0&&pushOutSphere(STATION_POS,Math.min(18,5.2*STATION_SCALE))){}
-    pushOutSphere(GIANT_POS,GIANT_R*S.giantScale+3);
-    pushOutSphere(LAVA_POS,LAVA_R*S.lavaScale+3);
+    // 苍蓝Ⅳ / 赫利俄斯 / 赤炉为远景背景层，不参与碰撞与交互
+    if(dockTimer<=0) pushOutSphere(STATION_POS,Math.min(18,5.2*STATION_SCALE));
     pushOutSphere(carrierPos(),10*warshipGroup.scale.x);
   }else{
     pushOutSphere(carrierPos(),10*warshipGroup.scale.x);
@@ -3938,6 +4036,7 @@ function animate(){
     }
   }
   shipPos.addScaledVector(shipVel,dt);
+  shipPos.y=PLAY_Y; shipVel.y=0;
   let dh=Math.hypot(shipPos.x,shipPos.z);
   if(dh>SOFT_LIMIT){
     const over=(dh-SOFT_LIMIT)/(HARD_LIMIT-SOFT_LIMIT);
@@ -3962,7 +4061,7 @@ function animate(){
   energy=THREE.MathUtils.clamp(energy+(boosting?-dt*.22:dt*.1),0,1);
   if(boosting) fuel=Math.max(0,fuel-dt*1.2);
 
-  shipGroup.position.set(shipPos.x-fwd.x*shipRecoil*.36,shipPos.y+Math.sin(t*1.9)*.16,shipPos.z-fwd.z*shipRecoil*.36);
+  shipGroup.position.set(shipPos.x-fwd.x*shipRecoil*.36,PLAY_Y+Math.sin(t*1.9)*.08,shipPos.z-fwd.z*shipRecoil*.36);
   shipGroup.rotation.set(shipPitch,shipYaw,shipRoll);
   shipGroup.updateMatrixWorld();
   emitTrail(shipGroup,boosting||speed>7);
@@ -3989,7 +4088,7 @@ function animate(){
     e.position.set(Math.cos(a)*r,Math.sin(t*1.3+i*2)*1.8+2.5,Math.sin(a)*r-1);
     e.rotation.y=-a+Math.PI/2;
   });
-  freighterGroup.position.y=warshipGroup.position.y-(sectorId==='lighthouse'?6*S.warshipScale:5*warshipGroup.scale.x)+Math.sin(t*.7)*.25;
+  freighterGroup.position.y=PLAY_Y+Math.sin(t*.7)*.25;
   // 停机坪引导灯 / 机械臂 / 补给光柱
   padLights.forEach((l,i)=>{ const s=.85+.35*Math.sin(t*4+i*1.6); l.scale.set(.5*s,.42*s,.5*s); });
   padArms.forEach(a=>{ a.rotation.y=a.userData.side*(dockTimer>0?.45:0); });
@@ -4078,12 +4177,12 @@ function animate(){
   drawRadar();
   audioSetEngine(.012+Math.min(1,speed/21)*.045+(boosting?.018:0));
   const gameBtns=!combatActive&&(focus==='ship'||focus==='pad')&&dockTimer<=0&&returnTimer<=0&&!navActive;
-  const dockRange=Math.max(12.5,12.5*STATION_SCALE);
+  const dockRange=Math.max(20,20*STATION_SCALE);
   dockBtn.classList.toggle('show', sectorId==='lighthouse'&&gameBtns&&stDist<dockRange);
   const carrierDist=shipPos.distanceTo(carrierPos()), carrierRange=Math.min(48,18*warshipGroup.scale.x);
   mothershipBtn.classList.toggle('show',gameBtns&&carrierDist<carrierRange);
   returnBtn.classList.toggle('show', gameBtns&&(nearGate||(sectorId==='lighthouse'&&stDist>dockRange+8)));
-  const rTxt=nearGate?(sectorId==='helios'?'星门<small>返回灯塔</small>':'星门<small>跃迁赫利俄斯</small>'):'返航<small>星港</small>';
+  const rTxt=nearGate?(sectorId==='helios'?'星门<small>手续 '+GATE_FEE+' CR</small>':'星门<small>手续 '+GATE_FEE+' CR</small>'):'返航<small>星港</small>';
   if(returnBtn.dataset.txt!==rTxt){ returnBtn.dataset.txt=rTxt; returnBtn.innerHTML=rTxt; }
 }
 addEventListener('resize',()=>{
@@ -4098,6 +4197,94 @@ document.getElementById('glRetryBtn').addEventListener('click',()=>{
   const p=new URLSearchParams(location.search); p.set('low','1');
   location.href=location.pathname+'?'+p.toString();
 });
+// === 船长终端：GTA 式可升级手持终端，默认收起区域与雷达等冗余 HUD ===
+const termEl=document.getElementById('terminal'), termBody=document.getElementById('terminalBody');
+let termTab='home';
+function termLevel(){ return visited.length>=2?(rep.federation>=3?3:2):1; }
+function termLevelName(lv){ return ['','边境民用','星域接入','舰队专线'][lv]; }
+function syncTermHud(){
+  document.body.classList.add('compact');
+  document.body.classList.toggle('radar-pin',!!radarPin);
+}
+function renderTerminal(){
+  const lv=termLevel();
+  document.getElementById('termLvTag').textContent='T-0'+lv;
+  document.getElementById('termAreaTag').textContent=SECTORS[sectorId].name;
+  document.getElementById('termMapBtn').disabled=lv<2;
+  termEl.querySelectorAll('.tabs .btn').forEach(b=>{
+    const k=b.dataset.term, locked=(k==='map'&&lv<2);
+    b.disabled=locked; b.classList.toggle('on',k===termTab);
+    b.textContent=locked?'星图 锁':({home:'总览',quest:'委托',map:'星图',set:'设置'}[k]);
+  });
+  let html='';
+  if(termTab==='home'){
+    const st=shipStats(), T=SHIP_TYPES[activeShip().type];
+    html+='<h4>电子钱包 · 信用积分</h4>'
+      +'<div class="kv"><span>CR 余额</span><b>'+credits.toLocaleString('en-US')+'</b></div>'
+      +'<div class="kv"><span>星门通关欠费</span><b>'+(gateDebt>0?gateDebt+' CR':'无')+'</b></div>'
+      +'<div class="kv"><span>材料背包</span><b>合金 '+matCount[0]+' · 晶核 '+matCount[1]+' · 星尘 '+matCount[2]+'</b></div>'
+      +'<h4>当前星域</h4><div class="tile on"><b>'+SECTORS[sectorId].name+'</b><small>'+SECTORS[sectorId].desc+'</small></div>'
+      +'<h4>飞船状态 · '+T.n+'</h4>'
+      +'<div class="kv"><span>船体 / 护盾</span><b>'+Math.ceil(hull)+'/'+maxHull+' · '+Math.ceil(shield)+'</b></div>'
+      +'<div class="kv"><span>能量 / 燃料</span><b>'+Math.round(energy*100)+'% · '+Math.ceil(fuel)+'%</b></div>'
+      +'<div class="kv"><span>功耗 / 槽位</span><b>'+st.powerUsed+'/'+st.powerMax+' · '+activeShip().slots.length+' 槽</b></div>'
+      +'<div class="kv"><span>终端等级</span><b>T-0'+lv+' / '+termLevelName(lv)+'</b></div>';
+  }else if(termTab==='quest'){
+    html+='<h4>委托清单 · '+SECTORS[sectorId].name+'</h4>';
+    const list=OUTPOSTS.filter(o=>o.sector===sectorId);
+    if(!list.length) html+='<p>本星域暂无巡逻委托，穿越星门探索其他星域。</p>';
+    list.forEach(o=>{
+      const i=OUTPOSTS.indexOf(o), q=outpostState[i].quest;
+      html+='<div class="tile '+(q===2?'on':'')+'"><b>'+o.quest+'</b><small>奖励 '+o.reward+' CR · '
+        +(q===2?'已交付':(q===1?'进行中':'未接取'))+' · '+o.name+'</small>'
+        +(q===0?'<button class="btn" data-accept="'+i+'">接取委托</button>':'')+'</div>';
+    });
+    html+='<p>接取后靠近据点自动进入警报态，肃清返回即可交付。</p>';
+  }else if(termTab==='map'){
+    html+='<h4>星域网络 · 已点亮 '+visited.length+'/'+Object.keys(SECTORS).length+'</h4>';
+    Object.keys(SECTORS).forEach(k=>{
+      const s=SECTORS[k], on=visited.includes(k), cur=k===sectorId;
+      html+='<div class="tile '+(on?'on':'off')+'"><b>'+(on?s.name:'未知星域 · 未接入')+'</b><small>'
+        +(on?s.desc:'需先穿越星门抵达，信号才会写入终端星图。')+'</small>'
+        +(on&&!cur?'<button class="btn" data-warp="'+k+'">航线跃迁 · '+GATE_FEE+' CR</button>':'')
+        +(cur?'<small style="color:var(--cyan);margin-top:6px">▸ 当前位置</small>':'')+'</div>';
+    });
+  }else{
+    html='<h4>终端设置</h4>'
+      +'<div class="tile"><b>地图常态显示</b><small>开启后左下角战术雷达常驻；关闭则只保留精简 HUD。</small>'
+      +'<button class="btn '+(radarPin?'on':'')+'" id="setRadarPin">'+(radarPin?'已开启 · 点击关闭':'已关闭 · 点击开启')+'</button></div>'
+      +'<div class="tile '+(lv>=2?'on':'off')+'"><b>终端升级 · T-02 星域接入</b><small>'
+      +(lv>=2?'已解锁星图网络与跨星域航线。':'点亮 2 个星域后自动解锁星图页。')+'</small></div>'
+      +'<div class="tile '+(lv>=3?'on':'off')+'"><b>终端升级 · T-03 舰队专线</b><small>'
+      +(lv>=3?'高阶权限已接入。':'联邦声望 3 且点亮 2 个星域后解锁。')+'</small></div>';
+  }
+  termBody.innerHTML=html;
+  termBody.querySelectorAll('[data-accept]').forEach(b=>b.addEventListener('click',()=>{
+    const i=+b.dataset.accept;
+    outpostState[i].quest=1; saveProgress(); sfx.pick();
+    showToast('已接取 · '+OUTPOSTS[i].quest); renderTerminal();
+  }));
+  termBody.querySelectorAll('[data-warp]').forEach(b=>b.addEventListener('click',()=>{
+    closeTerminal(); startWarp(b.dataset.warp);
+  }));
+  const rb=document.getElementById('setRadarPin');
+  if(rb) rb.addEventListener('click',()=>{ radarPin=!radarPin; saveProgress(); syncTermHud(); sfx.click(); renderTerminal(); });
+}
+function openTerminal(){
+  if(combatActive){ showToast('警报态 · 请先脱离接触'); return; }
+  audioInit(); sfx.click(); renderTerminal(); termEl.classList.add('show');
+}
+function closeTerminal(){ termEl.classList.remove('show'); }
+document.getElementById('termBtn').addEventListener('pointerdown',e=>{ e.stopPropagation(); openTerminal(); });
+document.getElementById('termClose').addEventListener('click',()=>{ sfx.click(); closeTerminal(); });
+document.getElementById('termLaunch').addEventListener('click',()=>{ sfx.click(); closeTerminal(); });
+document.getElementById('termMapBtn').addEventListener('click',()=>{ sfx.click(); termTab='map'; renderTerminal(); });
+termEl.querySelectorAll('.tabs .btn').forEach(b=>b.addEventListener('click',()=>{
+  if(b.disabled) return; audioInit(); sfx.click(); termTab=b.dataset.term; renderTerminal();
+}));
+termEl.addEventListener('click',e=>{ if(e.target===termEl) closeTerminal(); });
+syncTermHud();
+
 applyScale(/[?&]scale=hero/.test(location.search)?'hero':'mega', true);
 rebuildShipModel(); syncShipVitals(); refreshHangarSlots();
 applySector(/[?&]sector=helios/.test(location.search)?'helios':'lighthouse', true);
