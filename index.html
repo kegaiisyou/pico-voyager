@@ -492,6 +492,17 @@
   #hitFlash{ position:fixed; z-index:4; inset:0; pointer-events:none; opacity:0;
              background:rgba(255,74,94,.28); transition:opacity var(--d1); }
   #hitFlash.on{ opacity:1; }
+  /* 冲刺边缘速度线：硬切、仅左右窄带，中心 60% 净空与 HUD 不受影响 */
+  #speedLines{ position:fixed; z-index:3; inset:0; pointer-events:none; display:none; overflow:hidden; }
+  #speedLines.on{ display:block; }
+  #speedLines i{ position:absolute; height:3px; background:var(--cyan); opacity:.5;
+                 box-shadow:2px 0 0 var(--line); }
+  #speedLines .l{ left:0; }
+  #speedLines .r{ right:0; }
+  #speedLines.on .l{ animation:spdL .28s steps(3,end) infinite; }
+  #speedLines.on .r{ animation:spdR .28s steps(3,end) infinite; }
+  @keyframes spdL{ from{ transform:translateX(0); } to{ transform:translateX(-10px); } }
+  @keyframes spdR{ from{ transform:translateX(0); } to{ transform:translateX(10px); } }
 
   /* === 规格弹窗 === */
   #sheet .card{ width:min(100%,440px); height:min(88dvh,760px); padding:0; display:flex; flex-direction:column; overflow:hidden; }
@@ -600,6 +611,7 @@
 </div>
 
 <div id="hitFlash"></div>
+<div id="speedLines" aria-hidden="true"></div>
 <div id="floatLayer"></div>
 <div id="lootFeed"><span class="gem" id="lootGem"></span><span id="lootName">合金碎片</span><b id="lootVal">+8 CR</b></div>
 <button id="skillBtn">齐射</button>
@@ -1649,6 +1661,23 @@ const HULL_WINDOWS={
   frigate:[.74,.12,[-2.4,-1.2,0,1.2,2.4]],
   dreadnought:[2.72,.38,[-2.8,-1.4,0,1.4,2.8]]
 };
+// 各舰型尾部引擎喷口：[x, y, z, 焰宽]
+const ENGINE_NOZZLES={
+  scout:[[-.82,-.22,4.24,.70],[.82,-.22,4.24,.70]],
+  escort:[[-1.25,-.30,3.95,.96],[1.25,-.30,3.95,.96]],
+  miner:[[-1.25,-.40,3.82,.90],[1.25,-.40,3.82,.90]],
+  engineer:[[-1.15,-.30,3.86,.82],[1.15,-.30,3.86,.82]],
+  hauler:[[-1.10,-.40,5.66,1.00],[0,-.40,5.82,1.12],[1.10,-.40,5.66,1.00]],
+  frigate:[[-.75,-.25,4.98,.62],[.75,-.25,4.98,.62]],
+  dreadnought:[[-2.05,-.30,5.86,1.16],[2.05,-.30,5.86,1.16]]
+};
+// 推力 4 档硬边尾焰色阶：[内芯, 中段, 外焰, 长度倍率]
+const FLAME_TIERS=[
+  null,
+  [0x3ce6f5,0x3ce6f5,0x7cf0d0,.75],
+  [0xffffff,0x7cf0d0,0x3ce6f5,1.45],
+  [0xffffff,0xffd45e,0xff7b3d,2.15]
+];
 const MOUNTS=[
   [0,1.55,-1.1],[-2.75,-.35,.9],[2.75,-.35,.9],[-1.75,-.48,2.15],[1.75,-.48,2.15],
   [-3.9,.42,-1.25],[3.9,.42,-1.25],[0,1.95,2.25]
@@ -1695,7 +1724,12 @@ function buildWeaponTurret(kind,pos,wide,len,arr){
     chargeCore.position.set(0,0,-.55); barrel.add(chargeCore);
   }
   b.build(barrel);
-  yaw.userData={kind,recoil:0,barrel,muzzle:MUZZLE_LOCAL[kind].clone(),charge:0,chargeCore};
+  // 过热炮口余辉：橙红硬边方块 + 金色火星，与推杆「暖机」同色族，零运行时新建
+  const heatGlow=new THREE.Mesh(UNIT,new THREE.MeshBasicMaterial({color:0xff4a5e,fog:false}));
+  heatGlow.position.copy(MUZZLE_LOCAL[kind]); heatGlow.scale.setScalar(.30); heatGlow.visible=false; barrel.add(heatGlow);
+  const heatSpark=new THREE.Mesh(UNIT,new THREE.MeshBasicMaterial({color:0xffd45e,fog:false}));
+  heatSpark.position.copy(MUZZLE_LOCAL[kind]); heatSpark.scale.setScalar(.13); heatSpark.visible=false; barrel.add(heatSpark);
+  yaw.userData={kind,recoil:0,barrel,muzzle:MUZZLE_LOCAL[kind].clone(),charge:0,chargeCore,heatGlow,heatSpark};
   arr.push(yaw);
   return {base,yaw};
 }
@@ -1908,6 +1942,37 @@ function buildShipModel(type,slots,parent,detailed=true,opts={}){
     }
     d1.visible=false; d2.visible=false; g.add(d1); g.add(d2);
     fx.damageLv1=d1; fx.damageLv2=d2; fx.damageFlames=flames;
+    // 主引擎 4 档硬边尾焰：每喷口 3 段方块（内芯/中段/外焰），按档位硬切颜色与长度
+    const nozzles=ENGINE_NOZZLES[type]||ENGINE_NOZZLES.scout, mainFlames=[];
+    for(const [nx,ny,nz,nw] of nozzles){
+      const root=new THREE.Group(); root.position.set(nx,ny,nz+.14); root.visible=false;
+      const segs=[];
+      for(let k=0;k<3;k++){
+        const m=new THREE.Mesh(UNIT,new THREE.MeshBasicMaterial({color:FLAME_TIERS[1][k],fog:false}));
+        m.position.set(0,0,.36+k*.78);
+        m.scale.set(nw*(.86-k*.24),nw*(.72-k*.20),.72-k*.08);
+        root.add(m); segs.push(m);
+      }
+      g.add(root); mainFlames.push({root,segs});
+    }
+    fx.mainFlames=mainFlames;
+    // 青色六角硬边虚线护盾环：每边 2 段，环绕在船体外圈避免被船体遮挡，护盾归零即硬切隐藏
+    const hexR=({scout:5.6,escort:5.8,miner:5.8,engineer:5.6,hauler:7.6,frigate:6.2,dreadnought:9.2})[type]||5.6;
+    const hex=new THREE.Group(); hex.position.y=.12; hex.visible=false;
+    const hexMat=new THREE.MeshBasicMaterial({color:0x3ce6f5,fog:false});
+    for(let i=0;i<6;i++){
+      const a0=i*Math.PI/3, a1=(i+1)*Math.PI/3;
+      const p0=new THREE.Vector3(Math.sin(a0)*hexR,0,Math.cos(a0)*hexR);
+      const p1=new THREE.Vector3(Math.sin(a1)*hexR,0,Math.cos(a1)*hexR);
+      const dx=p1.x-p0.x, dz=p1.z-p0.z, ang=Math.atan2(dx,dz), len=Math.hypot(dx,dz);
+      for(const f of [.22,.72]){
+        const m=new THREE.Mesh(UNIT,hexMat);
+        m.position.set(p0.x+dx*f,0,p0.z+dz*f);
+        m.rotation.y=ang; m.scale.set(.26,.26,len*.30);
+        hex.add(m);
+      }
+    }
+    g.add(hex); fx.hexShield=hex;
   }
   b.build(g); g.userData={type,turrets,...fx,moduleNodes,slotMounts}; parent.add(g); return g;
 }
@@ -1937,6 +2002,23 @@ function buildShip(){
 const WARSHIP_POS=new THREE.Vector3(104,0,-146);
 const HELIOS_CARRIER_POS=new THREE.Vector3(8,0,96);
 let warshipGroup, escorts=[], freighterGroup, hangarDeck=null;
+// 泊位 01–04 硬边编号牌：三态与灯语同色（当前舰金 / 友舰青 / 空位暗蓝）
+const hangarBadges=[];
+function badgeTexture(num,col){
+  const c=document.createElement('canvas'); c.width=96; c.height=48;
+  const x=c.getContext('2d');
+  x.fillStyle='#0B0C1C'; x.fillRect(0,0,96,48);
+  x.strokeStyle=col; x.lineWidth=4; x.strokeRect(2,2,92,44);
+  x.fillStyle=col; x.font='bold 28px ui-monospace,Consolas,monospace';
+  x.textAlign='center'; x.textBaseline='middle'; x.fillText(num,48,25);
+  const t=new THREE.CanvasTexture(c); t.magFilter=THREE.NearestFilter;
+  return t;
+}
+const BADGE_TEX=[0,1,2,3].map(i=>({
+  active:badgeTexture('0'+(i+1),'#FFD45E'),
+  ally:badgeTexture('0'+(i+1),'#3CE6F5'),
+  empty:badgeTexture('0'+(i+1),'#6E9AE0')
+}));
 const hangarSlots=[];
 function carrierPos(){ return warshipGroup?warshipGroup.position:WARSHIP_POS; }
 // 主舰实体碰撞只覆盖舰首/舰桥区，避免不可见球挡住舰尾外挂机库
@@ -2044,6 +2126,11 @@ function buildWarships(){
     hb.add(x,-1.42,18.6,1.8,.06,.18,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'fine'});
     hb.add(x,-1.42,19.5,.18,.06,1.6,P.glow,{emissive:P.glow,emissiveIntensity:1.0,tier:'fine'});
     for(const sx of [-2.2,2.2]) hb.add(x+sx,-1.44,16.8,.10,.06,5.6,P.glow,{emissive:P.glow,emissiveIntensity:.8,tier:'fine'});
+    // 泊位编号牌 01–04，贴甲板平放，随三态灯同步换色
+    const badge=new THREE.Mesh(new THREE.PlaneGeometry(1.5,.75),
+      new THREE.MeshBasicMaterial({map:BADGE_TEX[i].empty,fog:false}));
+    badge.rotation.x=-Math.PI/2; badge.position.set(x,-1.22,20.95);
+    hangarDeck.add(badge); hangarBadges.push(badge);
   }
   // 四角着陆灯柱 + 侧沿低护栏，完全敞开不遮挡泊位
   for(const sx of [-13.6,13.6]){
@@ -2096,30 +2183,35 @@ const TRAIL_N=90;
 const trailMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.24,.24,.24),
   new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.95, depthWrite:false }), TRAIL_N);
 trailMesh.frustumCulled=false; scene.add(trailMesh);
-const trail=Array.from({length:TRAIL_N},()=>({life:0,pos:new THREE.Vector3(),vel:new THREE.Vector3(),size:1}));
+const trail=Array.from({length:TRAIL_N},()=>({life:0,pos:new THREE.Vector3(),vel:new THREE.Vector3(),size:1,lv:1}));
 let trailCursor=0; const _c=new THREE.Color();
-function emitTrail(ship,boost){
-  for(const [nx,ny,nz] of [[-.94,0,3.2],[.94,0,3.2]]){
-    const p=new THREE.Vector3(nx,ny,nz).applyMatrix4(ship.matrixWorld);
+const TRAIL_COLORS=[null,[0x3ce6f5,0x7cf0d0,0x3ce6f5],[0xffffff,0x7cf0d0,0x3ce6f5],[0xffffff,0xffd45e,0xff7b3d]];
+function emitTrail(ship,tier){
+  if(tier<=0) return;
+  const nozzles=ENGINE_NOZZLES[activeShip()?.type]||ENGINE_NOZZLES.scout;
+  const n=tier===3?3:(tier===2?2:1);
+  for(const [nx,ny,nz] of nozzles){
+    const p=new THREE.Vector3(nx,ny,nz+.6).applyMatrix4(ship.matrixWorld);
     const back=new THREE.Vector3(0,0,1).applyQuaternion(ship.quaternion);
-    for(let k=0;k<(boost?3:2);k++){
+    for(let k=0;k<n;k++){
       const t=trail[trailCursor++%TRAIL_N];
-      t.life=1; t.pos.copy(p).addScaledVector(back,Math.random()*.35);
-      t.vel.copy(back).multiplyScalar(2.5+Math.random()*3+(boost?5:0))
+      t.life=1; t.lv=tier; t.pos.copy(p).addScaledVector(back,Math.random()*.35);
+      t.vel.copy(back).multiplyScalar(2.5+Math.random()*3+(tier===3?5:tier===2?2:0))
         .add(new THREE.Vector3((Math.random()-.5)*1.1,(Math.random()-.5)*1.1,(Math.random()-.5)*1.1));
-      t.size=.6+Math.random()*.7+(boost?.5:0);
+      t.size=.6+Math.random()*.7+(tier===3?.5:0);
     }
   }
 }
-function updateTrail(dt,boosting){
+function updateTrail(dt){
   for(let i=0;i<TRAIL_N;i++){
     const t=trail[i];
     if(t.life>0){ t.life-=dt*(t.size>1.2?2.4:1.9); t.pos.addScaledVector(t.vel,dt); t.vel.multiplyScalar(.96); }
     const s=t.life>0?Math.max(.001,t.life*t.size):.0001;
     _m4.compose(_v.copy(t.pos),_q.identity(),_s.set(s,s,s));
     trailMesh.setMatrixAt(i,_m4);
-    // 三阶硬色阶：内核暖白 → 中层亮黄 → 外焰橙（推进时青）
-    trailMesh.setColorAt(i,_c.setHex(t.life>.68?0xffffff:(t.life>.34?0xffd166:(boosting?P.glow:P.accent))));
+    // 三阶硬色阶：内核 / 中层 / 外焰，随 4 档推进档位整体换色
+    const pal=TRAIL_COLORS[t.lv]||TRAIL_COLORS[1];
+    trailMesh.setColorAt(i,_c.setHex(t.life>.68?pal[0]:(t.life>.34?pal[1]:pal[2])));
   }
   trailMesh.instanceMatrix.needsUpdate=true;
   if(trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate=true;
@@ -3164,6 +3256,16 @@ const spoolFillEl=document.getElementById('spoolFill'), massTagEl=document.getEl
 const creditTxtEl=document.getElementById('creditTxt');
 const cntEls=[document.getElementById('cntAlloy'),document.getElementById('cntCore'),document.getElementById('cntDust')];
 const floatLayer=document.getElementById('floatLayer'), hitFlashEl=document.getElementById('hitFlash');
+const speedLinesEl=document.getElementById('speedLines');
+// 预建 12 条边缘速度线：每侧 6 条，最大宽度 48px（≤12.3% 屏宽），不侵入中心 60% 净空
+const speedBars=[];
+for(const side of ['l','r']) for(let i=0;i<6;i++){
+  const el=document.createElement('i');
+  el.className=side;
+  el.style.top=(18+i*14)+'%';
+  el.style.width=(26+(i%3)*11)+'px';
+  speedLinesEl.appendChild(el); speedBars.push(el);
+}
 const lootFeedEl=document.getElementById('lootFeed'), lootGemEl=document.getElementById('lootGem');
 const lootNameEl=document.getElementById('lootName'), lootValEl=document.getElementById('lootVal');
 let lastHudKey='';
@@ -3426,9 +3528,14 @@ function refreshHangarSlots(){
     const fit=.34*Math.min(1.12,1.32/(SHIP_TYPES[sh?sh.type:'scout'].size||1));
     g.scale.setScalar(fit); g.rotation.y=.4;
     if(sh) buildShipModel(sh.type,sh.slots,g,false);
+    const st=!sh?'empty':(sh.id===activeShipId?'active':'ally');
     const lamp=new THREE.Mesh(new THREE.BoxGeometry(.9,.12,.22),
-      new THREE.MeshBasicMaterial({color:sh?(sh.id===activeShipId?0xffd45e:0x3ce6f5):0x2a4a7a,fog:false}));
+      new THREE.MeshBasicMaterial({color:st==='active'?0xffd45e:(st==='ally'?0x3ce6f5:0x2a4a7a),fog:false}));
     lamp.position.set(x,-1.38,20.4); hangarDeck.add(lamp); hangarDeck.add(g);
+    if(hangarBadges[i]){
+      hangarBadges[i].material.map=BADGE_TEX[i][st];
+      hangarBadges[i].material.needsUpdate=true;
+    }
     hangarSlots.push({model:g,lamp});
   }
 }
@@ -4072,6 +4179,18 @@ function updateCombat(dt,t){
       core.scale.setScalar(.45+r*1.05); core.material.opacity=.15+r*.65;
       core.material.color.setHex(ws.lock>0?0xff4a5e:0x9ff6ff);
     }
+    // 过热炮口余辉：橙红硬边方块 + 金色火星，与推杆「暖机」语义统一，硬切无淡出
+    if(tur&&tur.userData.heatGlow){
+      const hot=ws.lock>0||ws.heat>.75;
+      const hg=tur.userData.heatGlow, hs=tur.userData.heatSpark;
+      hg.visible=hot;
+      if(hot) hg.material.color.setHex(ws.lock>0?0xff4a5e:0xff7b3d);
+      hs.visible=hot&&(ws.lock>0?Math.sin(t*28+wi)>0:ws.heat>.9);
+      if(hs.visible){
+        hs.position.set(wi%2?.16:-.16,.14,tur.userData.muzzle.z-.14);
+        hs.scale.setScalar(ws.lock>0?.18:.13);
+      }
+    }
     weaponCd[w.slot]=(weaponCd[w.slot]||0)-dt;
     if(ws.lock>0||!aimTarget) return;
     if(w.charge&&ws.charge<1) return;
@@ -4315,6 +4434,9 @@ function animate(){
   if(spoolReady&&!wasSpoolReady&&H.spool>=.8){ audioInit(); sfx.dock(); }
   wasSpoolReady=spoolReady;
   const boosting=boostHeld&&spoolReady&&energy>.04&&fuel>1&&dockTimer<=0&&returnTimer<=0&&!navActive;
+  // 推力 4 档：0 悬停 / 1 巡航短青焰 / 2 加速长青绿焰 / 3 冲刺金白焰 + 边缘速度线
+  const flameLv=effThrust<.02?0:(boosting?3:(boostHeld||effThrust>=.5?2:1));
+  speedLinesEl.classList.toggle('on',flameLv===3);
   throttleEl.classList.toggle('warm',!!boostHeld&&!spoolReady&&fuel>1&&dockTimer<=0&&returnTimer<=0);
   fwd.set(-Math.sin(camYaw),0,-Math.cos(camYaw));
   right.set(Math.cos(camYaw),0,-Math.sin(camYaw));
@@ -4410,9 +4532,9 @@ function animate(){
   shipGroup.position.set(shipPos.x-fwd.x*shipRecoil*.36,PLAY_Y+Math.sin(t*1.9)*.08,shipPos.z-fwd.z*shipRecoil*.36);
   shipGroup.rotation.set(shipPitch,shipYaw,shipRoll);
   shipGroup.updateMatrixWorld();
-  emitTrail(shipGroup,boosting||speed>7);
+  emitTrail(shipGroup,flameLv);
   tmp.set(0,0,3.4).applyMatrix4(shipGroup.matrixWorld);
-  engineLight.position.copy(tmp); engineLight.intensity=boosting?3.6:2.0;
+  engineLight.position.copy(tmp); engineLight.intensity=[.8,2.0,2.8,3.6][flameLv];
   planetGroup.rotation.y=t*.045; cloudGroup.rotation.y=t*.075;
   planetGroup.userData.moon.position.set(Math.cos(t*.22)*12,5+Math.sin(t*.4)*.6,Math.sin(t*.22)*12);
   // 行星工程动效
@@ -4459,7 +4581,25 @@ function animate(){
     }
     if(ud.shieldRing){
       ud.shieldRing.rotation.z=t*1.6;
-      ud.shieldRing.material.opacity=combatActive?.72:(shield>0?.45:.22);
+      ud.shieldRing.visible=shield>0;
+      ud.shieldRing.material.opacity=combatActive?.72:.45;
+    }
+    // 4 档主引擎尾焰：硬切色阶与长度，悬停整组隐藏
+    if(ud.mainFlames&&ud.mainFlames.length){
+      const tier=FLAME_TIERS[flameLv], flick=1+Math.sin(t*26)*.06;
+      const tune=1+Math.max(0,cur.tune.thrust)*.12;
+      for(let i=0;i<ud.mainFlames.length;i++){
+        const fm=ud.mainFlames[i];
+        fm.root.visible=!!tier;
+        if(!tier) continue;
+        fm.root.scale.set(tune,tune,tier[3]*flick);
+        for(let k=0;k<3;k++) fm.segs[k].material.color.setHex(tier[k]);
+      }
+    }
+    // 青色六角硬边虚线护盾环：护盾归零即硬切消失，不做渐变淡出
+    if(ud.hexShield){
+      ud.hexShield.visible=shield>0;
+      if(ud.hexShield.visible) ud.hexShield.rotation.y=t*.45;
     }
     if(ud.phaseRing){ ud.phaseRing.rotation.z=-t*1.1; ud.phaseRing.rotation.y=t*.5; }
     const hpRatio=maxHull>0?hull/maxHull:1;
@@ -4499,7 +4639,7 @@ function animate(){
   camera.lookAt(camTarget);
   camera.fov+=((S.fov+camBoost*6)-camera.fov)*Math.min(1,dt*followRate);
   camera.updateProjectionMatrix();
-  updateTrail(dt,boosting);
+  updateTrail(dt);
   document.getElementById('speedlines').classList.toggle('on',boosting);
   renderer.render(scene,camera);
   previewTick(t);
