@@ -107,6 +107,16 @@
                               border:var(--bw) solid var(--line); box-shadow:2px 2px 0 var(--shadow);
                               display:flex; align-items:center; justify-content:center; }
   #throttle .thLever .thKnob::after{ content:''; width:16px; height:3px; background:var(--cyan); }
+  #throttle .thVal{ position:absolute; right:calc(100% + 6px); top:50%; transform:translateY(-50%);
+                    min-width:36px; height:18px; padding:0 3px; box-sizing:border-box;
+                    background:var(--panel); border:var(--bw) solid var(--line);
+                    color:var(--cyan); font-size:10px; font-weight:800; line-height:12px;
+                    text-align:center; font-variant-numeric:tabular-nums;
+                    box-shadow:2px 2px 0 var(--shadow); pointer-events:none; }
+  #throttle .thVal::after{ content:''; position:absolute; right:-5px; top:50%; margin-top:-3px;
+                           width:3px; height:6px; background:var(--line); }
+  #throttle.warm .thVal{ color:var(--gold); }
+  #throttle.warp .thVal{ color:var(--gold); border-color:var(--gold); }
   #throttle .thArrow{ position:absolute; left:50%; width:0; height:0;
                       border-left:5px solid transparent; border-right:5px solid transparent;
                       transform:translateX(-50%); pointer-events:none; }
@@ -550,7 +560,7 @@
 <div id="throttle" role="slider" aria-label="推力杆：上推加速，下拉减速" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
   <i class="thArrow up" aria-hidden="true"></i>
   <div class="thRail"><i id="warpFill"></i></div>
-  <div class="thLever" id="thLever"><span class="thKnob"></span></div>
+  <div class="thLever" id="thLever"><span class="thVal" id="thVal">0%</span><span class="thKnob"></span></div>
   <i class="thArrow down" aria-hidden="true"></i>
 </div>
 <button id="warpJump">曲速<small>跃迁</small></button>
@@ -2474,24 +2484,32 @@ const GEAR_NAMES=['滑行','怠速','巡航','推进','加速','超速','加力'
 const GEAR_SPD=[0,3.2,6.0,9.5,13.5,18.0,23.0,29.0];
 const GEAR_MAX=GEAR_NAMES.length-1;
 const LEVER_TRAVEL=76, LEVER_MID=10;
-let thrust=0, gear=0, warpCharge=0, warpReadyTimer=0, lastGearUI='';
+let thrust=0, gear=0, warpCharge=0, warpReadyTimer=0, lastGearUI='', lastThrustPct=-1;
 let leverPos=0, leverVel=0, leverDrag=false;
 const throttleEl=document.getElementById('throttle'), boostBtn=throttleEl;
 function applyThrottleSkin(){ /* 统一极简推杆；保留兼容入口 */ }
 const warpFillEl=document.getElementById('warpFill');
 const warpJumpBtn=document.getElementById('warpJump');
 const thLeverEl=document.getElementById('thLever');
+const thValEl=document.getElementById('thVal');
+const TH_HAPTIC=[.25,.5,.75,.96];
 function setThrust(v,withSfx=true){
   const nv=Math.max(0,Math.min(1,+v||0));
   if(Math.abs(nv-thrust)<.002) return;
+  const prev=thrust;
   thrust=nv; gear=Math.round(thrust*GEAR_MAX);
   if(withSfx){ audioInit(); if(thrust>.02) sfx.boost(); else sfx.click(); }
+  if(withSfx&&navigator.vibrate&&TH_HAPTIC.some(t=>(prev<thrust?prev<t&&thrust>=t:prev>=t&&thrust<t))){
+    navigator.vibrate(6);
+  }
   syncGearUI();
 }
 function setGear(g){ setThrust(Math.max(0,Math.min(GEAR_MAX,g|0))/GEAR_MAX); }
 function leverFromPointer(e){
   const r=throttleEl.getBoundingClientRect();
-  setThrust(1-(e.clientY-r.top-LEVER_MID-14)/LEVER_TRAVEL);
+  let v=1-(e.clientY-r.top-LEVER_MID-14)/LEVER_TRAVEL;
+  if(v>.965) v=1; else if(v<.035) v=0; // 端点轻吸附：满推/归零不因手指偏移卡在 96%
+  setThrust(v);
 }
 throttleEl.addEventListener('pointerdown',e=>{
   e.stopPropagation(); leverDrag=true; safeCapture(throttleEl,e.pointerId);
@@ -2509,13 +2527,19 @@ warpJumpBtn.addEventListener('click',e=>{
 });
 function syncGearUI(){
   const ready=warpCharge>=1&&!warping&&!combatActive&&dockTimer<=0&&returnTimer<=0;
-  const key=Math.round(thrust*100)+'|'+Math.round(warpCharge*20)+'|'+(ready?1:0);
+  const pct=Math.round(thrust*100);
+  const key=pct+'|'+Math.round(warpCharge*20)+'|'+(ready?1:0);
   if(key!==lastGearUI){
     lastGearUI=key;
-    throttleEl.setAttribute('aria-valuenow',String(Math.round(thrust*100)));
+    throttleEl.setAttribute('aria-valuenow',String(pct));
     throttleEl.classList.toggle('warm',thrust>=.85&&thrust<.96);
     throttleEl.classList.toggle('warp',thrust>=.96||warpCharge>.05);
     warpJumpBtn.classList.toggle('show',ready);
+  }
+  if(pct!==lastThrustPct){
+    lastThrustPct=pct;
+    thValEl.textContent=pct+'%';
+    throttleEl.setAttribute('aria-valuetext',pct+'% 推力');
   }
 }
 function tickGearAnim(dt){
