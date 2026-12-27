@@ -3170,7 +3170,20 @@ const WRECK_PARTS=[
   {b:'plate',   p:[ .28,.28,-1.02],  s:[.10,.28,.32], r:[.06,-.22,.24], sep:[.16,.05,-.36], o:1},
   {b:'ember',   p:[-.06,.18, .04],   s:[.16,.10,.16], r:[0,.10,.05]},
   {b:'ember',   p:[ .18,.16,-.74],   s:[.14,.08,.14], r:[0,-.10,.05], sep:[.12,.04,-.28]},
-  {b:'hot',     p:[-.04,.23, .06],   s:[.08,.06,.08]}
+  {b:'hot',     p:[-.04,.23, .06],   s:[.08,.06,.08]},
+  // 表面层级：沿机身走向的焦痕条与面板缝，打破大块红面的「平」
+  {b:'scorch',  p:[-.22,.18, .62],   s:[.06,.04,.46], r:[0,0,-.03]},
+  {b:'scorch',  p:[ .24,.18, .60],   s:[.05,.04,.38], r:[0,0,-.03]},
+  {b:'scorch',  p:[ .04,.14,-.98],   s:[.30,.04,.10], r:[.06,-.22,.24], sep:[.16,.05,-.36]},
+  {b:'rib',     p:[ .00,.19, .68],   s:[.04,.03,.36], r:[0,0,-.03]},
+  // 护航机：双引擎尾梁（与原敌机双推进器呼应）
+  {b:'engine',  p:[-.28,.04,-1.16],  s:[.16,.16,.30], r:[.05,-.18,.18], sep:[.12,.04,-.32], only:'escort', o:1},
+  {b:'engine',  p:[ .52,.12,-1.16],  s:[.16,.16,.30], r:[.08,-.26,.30], sep:[.20,.06,-.32], only:'escort', o:1},
+  // 核心舰：反应堆裸露 + 外翻装甲
+  {b:'ember',   p:[-.02,.22,-.34],   s:[.16,.10,.16], r:[.08,.12,.06], only:'core'},
+  {b:'engine',  p:[-.02,.10,-.36],   s:[.40,.16,.34], r:[.08,.12,.06], only:'core'},
+  {b:'plate',   p:[-.54,.32, .28],   s:[.44,.08,.34], r:[.30,.20,-.68], sep:[-.22,.18,.06], only:'core', o:1},
+  {b:'plate',   p:[ .58,.28,-.08],   s:[.40,.08,.30], r:[-.24,.34,.64], sep:[.24,.16,-.10], only:'core', o:1}
 ];
 const WRECK_COUNTS={}; WRECK_PARTS.forEach(part=>WRECK_COUNTS[part.b]=(WRECK_COUNTS[part.b]||0)+1);
 const WRECK_MATS={
@@ -3219,7 +3232,7 @@ const debris=Array.from({length:DEBRIS_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),vel:new THREE.Vector3(),rot:0,spin:0,life:0,maxLife:.5,size:.3
 }));
 const wrecks=Array.from({length:WRECK_MAX},()=>({
-  alive:false,pos:new THREE.Vector3(),vel:new THREE.Vector3(),rot:0,spin:0,life:0,maxLife:10,sz:1,spark:0,burst:false
+  alive:false,pos:new THREE.Vector3(),vel:new THREE.Vector3(),rot:0,spin:0,life:0,maxLife:10,sz:1,spark:0,burst:false,age:0,role:'raider'
 }));
 const ringFx=Array.from({length:RING_MAX},()=>({alive:false,life:0,pos:new THREE.Vector3()}));
 
@@ -3452,11 +3465,12 @@ function spawnMuzzleFlash(pos,col){
   f.life=f.maxLife; f.mesh.visible=true; f.mesh.position.copy(pos);
   f.mesh.material.color.setHex(col||0xffe27a); f.mesh.scale.setScalar(1);
 }
-function spawnWreck(pos,sz){
+function spawnWreck(pos,sz,role,yaw){
   const w=wrecks.find(x=>!x.alive); if(!w) return;
   w.alive=true; w.pos.copy(pos); w.maxLife=10; w.life=w.maxLife; w.sz=sz;
   w.vel.set((Math.random()-.5)*2.4,(Math.random()-.3)*1.2,(Math.random()-.5)*2.4);
-  w.rot=Math.random()*6.28; w.spin=(Math.random()-.5)*1.0; w.spark=.2; w.burst=false;
+  w.role=role||'raider'; w.age=0;
+  w.rot=(yaw||0)+(Math.random()-.5)*.30; w.spin=(Math.random()-.5)*1.0; w.spark=.16; w.burst=false;
 }
 function spawnHitSparks(pos,n){
   const cnt=n||4;
@@ -3481,7 +3495,7 @@ function spawnOre(pos){
 }
 function killEnemy(i){
   const e=enemies[i];
-  e.alive=false; stats.kills++; spawnDebris(e.pos); spawnWreck(e.pos,ENEMY_VISUAL(e)); spawnRing(e.pos); spawnOre(e.pos);
+  e.alive=false; stats.kills++; spawnDebris(e.pos); spawnWreck(e.pos,ENEMY_VISUAL(e),e.role,e.yaw); spawnRing(e.pos); spawnOre(e.pos);
   camShake=Math.min(1.4,camShake+.35);
   if(e.role==='core') for(let k=0;k<2;k++){
     const o=ores.find(x=>!x.alive); if(!o) break;
@@ -4058,23 +4072,33 @@ function updateLootFx(dt,t){
   for(let i=0;i<WRECK_MAX;i++){
     const w=wrecks[i];
     if(!w.alive) continue;
-    w.life-=dt;
+    w.life-=dt; w.age+=dt;
     if(w.life<=0){ w.alive=false; continue; }
     w.vel.multiplyScalar(Math.max(0,1-dt*.8));
     w.pos.addScaledVector(w.vel,dt); w.rot+=w.spin*dt;
+    _q.setFromAxisAngle(Y_AXIS,w.rot);
+    // 冲击时序：0.06s 两档硬跳展开，0.24s 内碎块快速弹开后转缓慢漂移
+    const s=w.sz*(w.age<.06?.88:1);
+    const drift=.32*(1-Math.exp(-w.age*16))+Math.min(1,(w.maxLife-w.life)*.10)*.68;
     w.spark-=dt;
-    if(w.spark<=0){ w.spark=.35+Math.random()*.5; spawnHitSparks(w.pos,1); }
+    if(w.spark<=0){
+      w.spark=.28+Math.random()*.45;
+      cvPos.set((Math.random()-.5)*.5,.16,(Math.random()-.5)*.35).applyQuaternion(_q).multiplyScalar(s).add(w.pos);
+      spawnHitSparks(cvPos,Math.random()<.30?2:1);
+    }
     if(w.life<=1.4){
       if(!w.burst){ w.burst=true; spawnDebris(w.pos); }
       if(Math.sin(w.life*34)<=0) continue; // 赛璐璐硬切闪烁，不做缩放消失
     }
-    const s=w.sz, drift=Math.min(1,(w.maxLife-w.life)*.10);
-    _q.setFromAxisAngle(Y_AXIS,w.rot);
+    const kick=Math.max(0,1-w.age/.28)*.16;
     for(let p=0;p<WRECK_PARTS.length;p++){
       const part=WRECK_PARTS[p], b=part.b;
+      if(part.only&&part.only!==w.role) continue;
       if((b==='ember'||b==='hot')&&Math.sin(t*13+i*2.1+(b==='hot'?1.7:0))<=-.3) continue;
       const idx=wreckCounters[b]++;
-      const sx=part.sep?part.sep[0]*drift:0, sy=part.sep?part.sep[1]*drift:0, sz=part.sep?part.sep[2]*drift:0;
+      const sx=(part.sep?part.sep[0]*drift:0)+Math.sin(p*7.3+i*2.1)*kick;
+      const sy=(part.sep?part.sep[1]*drift:0)+Math.cos(p*5.1+i*1.7)*kick*.6;
+      const sz=(part.sep?part.sep[2]*drift:0)+Math.sin(p*3.7+i*2.9)*kick;
       _wp.set(part.p[0]+sx,part.p[1]+sy,part.p[2]+sz).applyQuaternion(_q).multiplyScalar(s).add(w.pos);
       const r=part.r||[0,0,0];
       _wq.setFromEuler(_we.set(r[0],r[1],r[2]));
