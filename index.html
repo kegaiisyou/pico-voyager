@@ -3245,7 +3245,7 @@ const bullets=Array.from({length:BULLET_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),target:-1,life:0,kind:'mg',dmg:11,speed:52,turn:14,size:[.17,.17,1.15],shake:.1
 }));
 const ebullets=Array.from({length:EBULLET_MAX},()=>({
-  alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),life:0
+  alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),life:0,core:false
 }));
 const ores=Array.from({length:ORE_MAX},()=>({alive:false,pos:new THREE.Vector3(),vel:new THREE.Vector3(),type:0,life:0}));
 const debris=Array.from({length:DEBRIS_MAX},()=>({
@@ -3461,7 +3461,7 @@ function activateOutpost(idx){
 function endCombat(keepLoot=false){
   combatActive=false; activeOutpost=-1; lostSight=0; skillCd=0; invuln=0;
   enemies.forEach(e=>{e.alive=false; e.outpost=-1; e.windup=0; e.interrupt=0;}); bullets.forEach(b=>b.alive=false);
-  ebullets.forEach(b=>b.alive=false);
+  ebullets.forEach(b=>{ b.alive=false; b.core=false; });
   if(!keepLoot){ ores.forEach(o=>o.alive=false); debris.forEach(d=>d.alive=false); ringFx.forEach(r=>r.alive=false); }
   skillBtn.classList.remove('show'); vitalsEl.classList.remove('alert');
   document.body.classList.remove('combat');
@@ -3538,13 +3538,21 @@ function killEnemy(i){
   sfx.blast();
 }
 function fireEnemyShot(e){
-  const eb=ebullets.find(x=>!x.alive);
-  if(eb){ eb.alive=true; eb.pos.copy(e.pos); eb.life=3.2; eb.dir.subVectors(shipPos,e.pos).normalize(); }
-  e.fireCd=e.role==='core'?(2.2+Math.random()*.8):(2.5+Math.random()*1.2);
+  const core=e.role==='core';
+  cvDir.subVectors(shipPos,e.pos); cvDir.y=0;
+  if(cvDir.lengthSq()<.0001) cvDir.set(0,0,1);
+  cvDir.normalize();
+  // 核心舰蓄满打三发硬边扇形弹（覆盖走位空间），其余敌机单发直瞄
+  for(const a of (core?[-.26,0,.26]:[0])){
+    const eb=ebullets.find(x=>!x.alive); if(!eb) break;
+    eb.alive=true; eb.pos.copy(e.pos); eb.life=3.2; eb.core=core;
+    eb.dir.copy(cvDir).applyAxisAngle(Y_AXIS,a).normalize();
+  }
+  e.fireCd=core?(2.6+Math.random()*.8):(2.5+Math.random()*1.2);
   e.interrupt=0;
   _q.setFromAxisAngle(Y_AXIS,e.yaw);
   cvPos.set(0,.05,-1.35).applyQuaternion(_q).multiplyScalar(ENEMY_VISUAL(e)).add(e.pos);
-  spawnMuzzleFlash(cvPos,0xff7b3d);
+  spawnMuzzleFlash(cvPos,core?0xffd45e:0xff7b3d);
 }
 function interruptCharge(e,dmg){
   if(e.windup<=0) return false;
@@ -4255,9 +4263,24 @@ function syncWeaponBar(st){
 }
 function updateCombat(dt,t){
   const ss=shipStats();
-  // 船体归零：无论交战或被恒星灼烧，都按当前舰型上限紧急修复并脱离交战，保留已掉落材料
+  // 船体归零：紧急修复并脱离交战，但需付出修复费与当次委托失效的代价（不再免费满血兜底）
   if(hull<=0){
-    sfx.warn(); showToast('船体受损 · 紧急修复完成，已脱离交战并返航');
+    sfx.warn();
+    const want=Math.max(30,Math.round(credits*.25)), fee=Math.min(credits,want);
+    credits-=fee;
+    let mats=0;
+    if(want-fee>0){
+      const mi=matCount.findIndex(x=>x>0);
+      if(mi>=0){ matCount[mi]--; mats=1; }
+    }
+    let questLost=false;
+    if(activeOutpost>=0&&outpostState[activeOutpost].quest===1){
+      outpostState[activeOutpost].quest=0; questLost=true;
+    }
+    const parts=[]; if(fee>0) parts.push('-'+fee+' CR'); if(mats) parts.push('-1 材料');
+    const cost=parts.length?(' · '+parts.join(' · ')):'';
+    capLog('紧急修复'+cost+(questLost?' · 委托失效':''));
+    showToast('船体受损 · 紧急修复'+cost+(questLost?' · 委托失效需回港重接':' · 已脱离交战返航'));
     endCombat(true); hull=Math.max(1,Math.round(maxHull*.75)); shield=0; safeTimer=2.5;
     returnTimer=2.2; saveProgress(); syncHUD();
     return;
@@ -4485,13 +4508,14 @@ function updateCombat(dt,t){
   // 敌方慢速弹
   for(let i=0;i<EBULLET_MAX;i++){
     const b=ebullets[i]; if(!b.alive){ ebulletMesh.setMatrixAt(i,zeroMatrix()); continue; }
-    b.life-=dt; b.pos.addScaledVector(b.dir,13*dt);
+    b.life-=dt; b.pos.addScaledVector(b.dir,(b.core?15:13)*dt);
     const hit=b.pos.distanceToSquared(shipPos)<2.6;
-    if(hit) hurtPlayer(6,b.pos);
+    if(hit) hurtPlayer(b.core?8:6,b.pos);
     if(hit||b.life<=0){ b.alive=false; ebulletMesh.setMatrixAt(i,zeroMatrix()); }
     else{
       _q.setFromUnitVectors(Z_AXIS,b.dir);
-      _m4.compose(b.pos,_q,_s.set(.28,.28,.7)); ebulletMesh.setMatrixAt(i,_m4);
+      const w=b.core?.34:.28, l=b.core?.9:.7;
+      _m4.compose(b.pos,_q,_s.set(w,w,l)); ebulletMesh.setMatrixAt(i,_m4);
     }
   }
   updateLootFx(dt,t);
