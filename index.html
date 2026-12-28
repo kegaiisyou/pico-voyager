@@ -3122,6 +3122,17 @@ const muzzleFx=Array.from({length:12},()=>{
 });
 const ebulletMesh=new THREE.InstancedMesh(UNIT,celMaterial(0xff4a5e,{emissive:0xff4a5e,spec:false,rim:false}),EBULLET_MAX);
 ebulletMesh.frustumCulled=false; combatRoot.add(ebulletMesh);
+// 敌机蓄力前摇：橙红硬边蓄能块 + 收缩方框，2 批次预分配（蓄满才射）
+const chargeFrameGeo=new THREE.RingGeometry(.89,1.0,4); chargeFrameGeo.rotateX(-Math.PI/2);
+const enemyChargeFrame=new THREE.InstancedMesh(chargeFrameGeo,
+  new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,depthWrite:false,fog:false}),ENEMY_MAX);
+enemyChargeFrame.frustumCulled=false; combatRoot.add(enemyChargeFrame);
+const enemyChargeCore=new THREE.InstancedMesh(UNIT,
+  celMaterial(0xff7b3d,{emissive:0xff7b3d,emissiveIntensity:1.5,spec:false,rim:false}),ENEMY_MAX);
+enemyChargeCore.frustumCulled=false; combatRoot.add(enemyChargeCore);
+const CHARGE_ORANGE=new THREE.Color(0xff7b3d), CHARGE_GOLD=new THREE.Color(0xffd45e);
+for(let i=0;i<ENEMY_MAX;i++) enemyChargeFrame.setColorAt(i,CHARGE_ORANGE);
+enemyChargeFrame.instanceColor.needsUpdate=true;
 // RPG 掉落材料：权重 / 信用点 / 赛璐璐分色
 const MATS=[
   {n:'合金碎片',cls:'',     cr:8,  w:62, col:0xffd45e, e:0xffb83d},
@@ -3228,7 +3239,7 @@ let dmgArcLife=0, dmgArcAng=0;
 
 const enemies=Array.from({length:ENEMY_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),hp:30,maxHp:30,speed:7,orbit:0,fireCd:0,stun:0,phase:0,yaw:0,
-  flash:0,flashOn:false,outpost:-1,role:'raider'
+  flash:0,flashOn:false,outpost:-1,role:'raider',windup:0,chargeMax:.5,interrupt:0
 }));
 const bullets=Array.from({length:BULLET_MAX},()=>({
   alive:false,pos:new THREE.Vector3(),dir:new THREE.Vector3(),target:-1,life:0,kind:'mg',dmg:11,speed:52,turn:14,size:[.17,.17,1.15],shake:.1
@@ -3392,7 +3403,9 @@ function hideAllCombat(keepLoot=false){
     zeroMatrix();
     for(const m of enemyMeshes) m.setMatrixAt(i,_m4);
     enemyOutline.setMatrixAt(i,_m4); hpBgMesh.setMatrixAt(i,_m4); hpFillMesh.setMatrixAt(i,_m4);
+    enemyChargeFrame.setMatrixAt(i,_m4); enemyChargeCore.setMatrixAt(i,_m4);
   }
+  enemies.forEach(e=>{ e.windup=0; e.interrupt=0; });
   for(const k of WEAPON_KEYS) for(let i=0;i<BULLET_MAX;i++) bulletMeshes[k].setMatrixAt(i,zeroMatrix());
   for(let i=0;i<EBULLET_MAX;i++) ebulletMesh.setMatrixAt(i,zeroMatrix());
   muzzleFx.forEach(f=>{ f.life=0; f.mesh.visible=false; });
@@ -3403,6 +3416,7 @@ function hideAllCombat(keepLoot=false){
   enemyMeshes.forEach(m=>{ m.instanceMatrix.needsUpdate=true; m.instanceColor.needsUpdate=true; });
   enemyOutline.instanceMatrix.needsUpdate=true;
   hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
+  enemyChargeFrame.instanceMatrix.needsUpdate=true; enemyChargeCore.instanceMatrix.needsUpdate=true;
   WEAPON_KEYS.forEach(k=>bulletMeshes[k].instanceMatrix.needsUpdate=true);
   ebulletMesh.instanceMatrix.needsUpdate=true;
   if(!keepLoot){
@@ -3432,7 +3446,8 @@ function activateOutpost(idx){
     e.speed=core?0:(o.kind==='escort'?5.2:7.2);
     e.fireCd=core?2.2:(1.4+Math.random()*1.2);
     e.stun=0; e.phase=Math.random()*6.28; e.orbit=Math.random()<.5?1:-1;
-    e.yaw=0; e.flash=0; e.flashOn=false;
+    e.yaw=0; e.flash=0; e.flashOn=false; e.windup=0; e.interrupt=0;
+    e.chargeMax=core?1.6:.5;
     for(let p=0;p<enemyMeshes.length;p++) enemyMeshes[p].setColorAt(slot,FLASH_WHITE);
   }
   enemyMeshes.forEach(m=>m.instanceColor.needsUpdate=true);
@@ -3445,7 +3460,7 @@ function activateOutpost(idx){
 }
 function endCombat(keepLoot=false){
   combatActive=false; activeOutpost=-1; lostSight=0; skillCd=0; invuln=0;
-  enemies.forEach(e=>{e.alive=false; e.outpost=-1;}); bullets.forEach(b=>b.alive=false);
+  enemies.forEach(e=>{e.alive=false; e.outpost=-1; e.windup=0; e.interrupt=0;}); bullets.forEach(b=>b.alive=false);
   ebullets.forEach(b=>b.alive=false);
   if(!keepLoot){ ores.forEach(o=>o.alive=false); debris.forEach(d=>d.alive=false); ringFx.forEach(r=>r.alive=false); }
   skillBtn.classList.remove('show'); vitalsEl.classList.remove('alert');
@@ -3521,6 +3536,25 @@ function killEnemy(i){
     o.vel.set((Math.random()-.5)*5,0,(Math.random()-.5)*5);
   }
   sfx.blast();
+}
+function fireEnemyShot(e){
+  const eb=ebullets.find(x=>!x.alive);
+  if(eb){ eb.alive=true; eb.pos.copy(e.pos); eb.life=3.2; eb.dir.subVectors(shipPos,e.pos).normalize(); }
+  e.fireCd=e.role==='core'?(2.2+Math.random()*.8):(2.5+Math.random()*1.2);
+  e.interrupt=0;
+  _q.setFromAxisAngle(Y_AXIS,e.yaw);
+  cvPos.set(0,.05,-1.35).applyQuaternion(_q).multiplyScalar(ENEMY_VISUAL(e)).add(e.pos);
+  spawnMuzzleFlash(cvPos,0xff7b3d);
+}
+function interruptCharge(e,dmg){
+  if(e.windup<=0) return false;
+  e.interrupt+=dmg;
+  const need=e.maxHp*(e.role==='core'?.10:.08);
+  if(e.interrupt<need) return false;
+  e.windup=0; e.interrupt=0; e.fireCd=e.role==='core'?3.0:2.6; e.stun=Math.max(e.stun,.22);
+  spawnRing(e.pos); spawnHitSparks(e.pos,5); addHitStop(.05,0); sfx.impact();
+  cvPos.copy(e.pos); cvPos.y+=2.4*ENEMY_VISUAL(e); floatText('打断',cvPos,'core');
+  return true;
 }
 function hurtPlayer(dmg,srcPos){
   if(invuln>0) return;
@@ -4349,10 +4383,11 @@ function updateCombat(dt,t){
         e.yaw=Math.atan2(-cvDir.x,-cvDir.z);
       }
       e.fireCd-=dt;
-      if(e.fireCd<=0&&d<(isCore?30:22)){
-        e.fireCd=isCore?(2.2+Math.random()*.8):(2.5+Math.random()*1.2);
-        const eb=ebullets.find(x=>!x.alive);
-        if(eb){ eb.alive=true; eb.pos.copy(e.pos); eb.life=3.2; eb.dir.subVectors(shipPos,e.pos).normalize(); }
+      if(e.windup>0){
+        e.windup=Math.max(0,e.windup-dt);
+        if(e.windup<=0) fireEnemyShot(e);
+      } else if(e.fireCd<=0&&d<(isCore?30:22)){
+        e.windup=e.chargeMax;
       }
       if(!isCore&&d<1.55*ENEMY_VISUAL(e)){
         hurtPlayer(9,e.pos);
@@ -4382,10 +4417,28 @@ function updateCombat(dt,t){
         cvPos.addScaledVector(cvRight,-(fillW-w)*.5).addScaledVector(cvDir,.03);
         _m4.compose(cvPos,_q,_s.set(w,.14,.05)); hpFillMesh.setMatrixAt(i,_m4);
       } else hpFillMesh.setMatrixAt(i,zeroMatrix());
+      // 蓄力前摇：3 档硬切蓄能块 + 收缩硬边框，蓄满即射
+      if(e.windup>0){
+        const p=1-Math.max(0,Math.min(1,e.windup/e.chargeMax));
+        const tier=p>.72?2:(p>.38?1:0);
+        _q.setFromAxisAngle(Y_AXIS,e.yaw);
+        cvPos.set(0,.05,-1.30).applyQuaternion(_q).multiplyScalar(sz).add(e.pos);
+        const cs=[.22,.32,.44][tier]*sz;
+        _m4.compose(cvPos,_q,_s.set(cs,cs,cs*1.35)); enemyChargeCore.setMatrixAt(i,_m4);
+        const fr=(2.10-.95*p)*sz;
+        cvPos.copy(e.pos); cvPos.y+=.10;
+        _q.setFromAxisAngle(Y_AXIS,e.yaw+Math.PI/4);
+        _m4.compose(cvPos,_q,_s.set(fr,1,fr));
+        enemyChargeFrame.setMatrixAt(i,_m4);
+        enemyChargeFrame.setColorAt(i,tier===2?CHARGE_GOLD:CHARGE_ORANGE);
+      } else {
+        zeroMatrix(); enemyChargeCore.setMatrixAt(i,_m4); enemyChargeFrame.setMatrixAt(i,_m4);
+      }
     } else {
       zeroMatrix();
       for(const m of enemyMeshes) m.setMatrixAt(i,_m4);
       enemyOutline.setMatrixAt(i,_m4); hpBgMesh.setMatrixAt(i,_m4); hpFillMesh.setMatrixAt(i,_m4);
+      enemyChargeFrame.setMatrixAt(i,_m4); enemyChargeCore.setMatrixAt(i,_m4);
     }
   }
   // 三类武器差异化弹道：机械枪高速曳光 / 脉冲炮蓄能 plasma / 导弹曲线追踪 + 溅射
@@ -4407,6 +4460,7 @@ function updateCombat(dt,t){
       const esz=ENEMY_VISUAL(e);
       if(b.pos.distanceToSquared(e.pos)<rad*rad*esz*esz){
         e.hp-=b.dmg; e.flash=.08; hit=true;
+        interruptCharge(e,b.dmg);
         spawnHitSparks(b.pos,b.kind==='pulse'?7:4);
         camShake=Math.min(1.4,camShake+b.shake*.8);
         addHitStop(b.kind==='pulse'?.075:(b.kind==='missile'?.055:.038),b.kind==='mg'?.09:0);
@@ -4414,7 +4468,7 @@ function updateCombat(dt,t){
         if(b.kind==='pulse') spawnRing(b.pos);
         if(b.kind==='missile') for(let q=0;q<ENEMY_MAX;q++){
           const o=enemies[q]; if(!o.alive||q===k) continue;
-          if(o.pos.distanceToSquared(b.pos)<25){ o.hp-=b.dmg*.4; o.flash=.08; if(o.hp<=0) killEnemy(q); }
+          if(o.pos.distanceToSquared(b.pos)<25){ o.hp-=b.dmg*.4; o.flash=.08; interruptCharge(o,b.dmg*.4); if(o.hp<=0) killEnemy(q); }
         }
         if(e.hp<=0) killEnemy(k);
         break;
@@ -4444,6 +4498,8 @@ function updateCombat(dt,t){
   enemyMeshes.forEach(m=>{ m.instanceMatrix.needsUpdate=true; if(enemyColorDirty) m.instanceColor.needsUpdate=true; });
   enemyOutline.instanceMatrix.needsUpdate=true;
   hpBgMesh.instanceMatrix.needsUpdate=true; hpFillMesh.instanceMatrix.needsUpdate=true;
+  enemyChargeFrame.instanceMatrix.needsUpdate=true; enemyChargeCore.instanceMatrix.needsUpdate=true;
+  enemyChargeFrame.instanceColor.needsUpdate=true;
   WEAPON_KEYS.forEach(k=>bulletMeshes[k].instanceMatrix.needsUpdate=true);
   ebulletMesh.instanceMatrix.needsUpdate=true;
   debrisMesh.instanceMatrix.needsUpdate=true;
